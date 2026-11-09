@@ -52,6 +52,14 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
+      # PDFium déjà téléchargé et vérifié : la CI ne dépend plus des
+      # téléchargements de GitHub, parfois indisponibles. La clé change avec
+      # le script, qui fixe la version et les empreintes.
+      - uses: actions/cache@v6
+        with:
+          path: apps/desktop/src-tauri/resources/pdfium
+          key: pdfium-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/fetch-pdfium.mjs') }}
+
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm test
