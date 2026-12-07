@@ -287,7 +287,7 @@ mod tests {
 
         assert_eq!(
             preview,
-            json!({ "kind": "name", "name": "2026-03-15_Facture 2026-03-15" })
+            json!({ "kind": "name", "name": "2026-03-15_Facture 2026-03-15.pdf" })
         );
     }
 

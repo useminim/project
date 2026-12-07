@@ -25,7 +25,7 @@ use std::time::Instant;
 use chrono::{DateTime, NaiveDate, Utc};
 
 use crate::action::{Action, ConvertFormat, DEFAULT_DPI, DEFAULT_JPEG_QUALITY};
-use crate::actions::render::{RenderContext, RenderError, render};
+use crate::actions::render::{RenderContext, RenderError, render_file_name};
 use crate::actions::sanitize::{sanitize_file_name, with_collision_suffix};
 use crate::execution::{
     ActionRecord, ActionStatus, ExecutionLog, ExecutionStatus, FileOperation, Fingerprint,
@@ -353,7 +353,7 @@ fn apply(
                 file_date: request.file_date,
                 today: request.today,
             };
-            let name = sanitize_file_name(&render(template, &context)?)
+            let name = sanitize_file_name(&render_file_name(template, &context)?)
                 .map_err(|_| FailureCode::EmptyFileName)?;
             let folder = location.parent().ok_or(FailureCode::SourceMissing)?;
             place(fs, location, folder, &name, OperationKind::Rename).map(Vec::from_iter)

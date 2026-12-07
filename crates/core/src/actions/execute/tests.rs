@@ -18,9 +18,14 @@ struct Sandbox {
 }
 
 fn sandbox() -> Sandbox {
+    sandbox_named(NAME)
+}
+
+/// Bac à sable dont le fichier reçu s'appelle `name`.
+fn sandbox_named(name: &str) -> Sandbox {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().to_owned();
-    let file = root.join(NAME);
+    let file = root.join(name);
     fs::write(&file, "contenu de la facture").unwrap();
     let facts = FileFacts::from_path(&file).unwrap();
     Sandbox {
@@ -530,11 +535,11 @@ fn produces_names_that_windows_accepts() {
     let run = run(
         &StdFileSystem,
         &sandbox,
-        &workflow(json!([{ "type": "rename", "template": "NUL.txt" }])),
+        &workflow(json!([{ "type": "rename", "template": "NUL" }])),
     );
 
     assert_eq!(run.failure, None);
-    assert!(sandbox.root.join("NUL_.txt").exists());
+    assert!(sandbox.root.join("NUL_.pdf").exists());
 }
 
 #[test]
@@ -598,12 +603,23 @@ fn converts_with_default_settings_and_to_jpeg() {
 }
 
 #[test]
-fn converts_an_image_into_a_pdf() {
+fn renaming_keeps_the_extension_of_the_file() {
     let sandbox = sandbox();
-    let workflow = workflow(json!([
-        { "type": "rename", "template": "Scan.jpg" },
-        { "type": "convert", "to": "pdf" }
-    ]));
+
+    let run = run(
+        &StdFileSystem,
+        &sandbox,
+        &workflow(json!([{ "type": "rename", "template": "Facture {date_in_name}" }])),
+    );
+
+    assert_eq!(run.failure, None);
+    assert_eq!(sandbox.names(""), ["Facture 2026-03-15.pdf"]);
+}
+
+#[test]
+fn converts_an_image_into_a_pdf() {
+    let sandbox = sandbox_named("Scan.jpg");
+    let workflow = workflow(json!([{ "type": "convert", "to": "pdf" }]));
 
     let run = run(&StdFileSystem, &sandbox, &workflow);
 
@@ -619,23 +635,23 @@ fn converts_an_image_into_a_pdf() {
 #[test]
 fn refuses_a_conversion_between_unsupported_formats() {
     let cases = [
-        json!([{ "type": "convert", "to": "pdf" }]),
-        json!([
-            { "type": "rename", "template": "Notes.docx" },
-            { "type": "convert", "to": "png" }
-        ]),
-        json!([
-            { "type": "rename", "template": "Photo.png" },
-            { "type": "convert", "to": "jpeg" }
-        ]),
+        (NAME, json!([{ "type": "convert", "to": "pdf" }])),
+        (
+            "Notes.docx",
+            json!([
+                { "type": "rename", "template": "Notes {today}" },
+                { "type": "convert", "to": "png" }
+            ]),
+        ),
+        ("Photo.png", json!([{ "type": "convert", "to": "jpeg" }])),
     ];
-    for actions in cases {
-        let sandbox = sandbox();
+    for (name, actions) in cases {
+        let sandbox = sandbox_named(name);
 
         let run = run(&StdFileSystem, &sandbox, &workflow(actions));
 
         assert_eq!(run.failure, Some(FailureCode::UnsupportedConversion));
-        assert_eq!(sandbox.names(""), [NAME], "tout est annulé");
+        assert_eq!(sandbox.names(""), [name], "tout est annulé");
     }
 }
 

@@ -4,7 +4,7 @@
 use chrono::NaiveDate;
 use serde::Serialize;
 
-use crate::actions::render::{RenderContext, RenderError, render};
+use crate::actions::render::{RenderContext, RenderError, render_file_name};
 use crate::actions::sanitize::sanitize_file_name;
 use crate::matching::FileFacts;
 use crate::template::Template;
@@ -50,7 +50,7 @@ pub fn preview_file_name(template: &str, sample: &str, today: NaiveDate) -> Name
         file_date: Some(today),
         today,
     };
-    match render(&template, &context) {
+    match render_file_name(&template, &context) {
         Ok(name) => sanitize_file_name(&name)
             .map_or(NamePreview::EmptyName, |name| NamePreview::Name { name }),
         Err(RenderError::MissingVariable { name }) => {
@@ -91,11 +91,11 @@ mod tests {
         );
         assert_eq!(
             preview("{today:DD-MM-YYYY} scan", "x.pdf"),
-            name("30-10-2026 scan")
+            name("30-10-2026 scan.pdf")
         );
         assert_eq!(
             preview("Devis: client/2026", "x.pdf"),
-            name("Devis_ client_2026")
+            name("Devis_ client_2026.pdf")
         );
     }
 
