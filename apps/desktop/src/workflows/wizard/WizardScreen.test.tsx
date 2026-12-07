@@ -50,7 +50,7 @@ function backend(
           return options.validate?.(args.draft) ?? [];
         case "preview_name":
           return String(args.template).includes("{")
-            ? { kind: "name", name: "2026-03-15_Facture 2026-03-15" }
+            ? { kind: "name", name: "2026-03-15_Facture 2026-03-15.pdf" }
             : { kind: "name", name: String(args.template) };
         case "create_workflow":
         case "update_workflow":
@@ -96,11 +96,15 @@ describe("WizardScreen", () => {
     await user.click(screen.getByRole("button", { name: /Insérer\s?: Nom d'origine/ }));
     expect((template as HTMLInputElement).value).toBe("{date_in_name:YYYY-MM-DD}_{original_name}");
     expect(nbsp((await screen.findByText(/deviendra/)).textContent ?? "")).toContain(
-      "« Facture 2026-03-15.pdf » deviendra « 2026-03-15_Facture 2026-03-15 »",
+      "« Facture 2026-03-15.pdf » deviendra « 2026-03-15_Facture 2026-03-15.pdf »",
     );
     await user.click(screen.getByRole("button", { name: "+ Déplacer" }));
     await user.click(screen.getByRole("button", { name: "Choisir un dossier…" }));
     expect(await screen.findByText("C:\\Users\\Alice\\Comptabilité")).toBeTruthy();
+    // Le bouton « Nouveau dossier » est proposé, y compris sous macOS.
+    expect(calls.find((call) => call.command === "plugin:dialog|open")?.args).toMatchObject({
+      options: { directory: true, canCreateDirectories: true },
+    });
     await user.click(screen.getByRole("button", { name: "Suivant" }));
 
     expect(await screen.findByText(/Étape 3 sur 3/)).toBeTruthy();

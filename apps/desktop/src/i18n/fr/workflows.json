@@ -137,7 +137,7 @@
       "convert": "Convertir"
     },
     "templateLabel": "Nouveau nom",
-    "templateHint": "Cliquez sur une information pour l'insérer dans le nom.",
+    "templateHint": "Cliquez sur une information pour l'insérer dans le nom. L'extension du fichier (.pdf…) est toujours conservée.",
     "variables": {
       "original_name": "Nom d'origine",
       "extension": "Extension",
