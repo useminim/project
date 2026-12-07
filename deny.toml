@@ -16,7 +16,13 @@ targets = [
 # directes du workspace : les dépendances transitives (ex. la pile GTK de Tauri
 # sous Linux) sont hors de notre contrôle.
 unmaintained = "workspace"
-ignore = []
+ignore = [
+  # chrono n'est plus maintenu et aucune version de remplacement n'existe.
+  # Ce n'est pas une faille ; son remplacement (dates du modèle de données,
+  # expiration des sessions) est suivi dans une issue. À retirer dès que
+  # chrono a quitté le workspace.
+  { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained, no fix available; replacement tracked in an issue" },
+]
 
 [licenses]
 # minim est un logiciel propriétaire : licences permissives uniquement, plus
@@ -42,6 +48,14 @@ allow = [
 confidence-threshold = 0.8
 # La liste autorisée est une politique, pas un inventaire de l'arbre actuel.
 unused-allowed-license = "allow"
+
+[[licenses.exceptions]]
+# Sources de SQLCipher (base locale chiffrée, D-31) : SQLite est dans le
+# domaine public (« blessing ») et libtomcrypt, fourni pour les cibles sans
+# bibliothèque cryptographique, est sous WTFPL. Deux licences permissives,
+# autorisées pour cette seule crate.
+crate = "sqlcipher-src"
+allow = ["blessing", "WTFPL"]
 
 [licenses.private]
 # Les crates du workspace ne sont pas publiées et n'ont pas de licence.
