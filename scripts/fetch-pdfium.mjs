@@ -65,12 +65,37 @@ if (existsSync(stampFile) && readFileSync(stampFile, "utf8") === stamp) {
 
 const asset = `pdfium-${targetName}.tgz`;
 const url = `https://github.com/bblanchon/pdfium-binaries/releases/download/${version}/${asset}`;
-const response = await fetch(url);
-if (!response.ok) {
-  console.error(`Téléchargement de PDFium impossible (${response.status}) : ${url}`);
-  process.exit(1);
+// GitHub renvoie parfois une erreur passagère (502, 503, 504) : on réessaie,
+// avec une attente doublée à chaque fois. Une autre erreur (404…) arrête tout.
+const attempts = 4;
+const retryable = (status) => status === 429 || status >= 500;
+let archive;
+for (let attempt = 1; ; attempt++) {
+  let failure;
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(120_000) });
+    if (response.ok) {
+      archive = Buffer.from(await response.arrayBuffer());
+      break;
+    }
+    if (!retryable(response.status)) {
+      console.error(`Téléchargement de PDFium impossible (${response.status}) : ${url}`);
+      process.exit(1);
+    }
+    failure = String(response.status);
+  } catch (error) {
+    failure = error instanceof Error ? error.message : String(error);
+  }
+  if (attempt === attempts) {
+    console.error(`Téléchargement de PDFium impossible (${failure}) : ${url}`);
+    process.exit(1);
+  }
+  const wait = 2000 * 2 ** (attempt - 1);
+  console.warn(
+    `Téléchargement de PDFium : échec (${failure}), nouvel essai dans ${wait / 1000} s.`,
+  );
+  await new Promise((resolve) => setTimeout(resolve, wait));
 }
-const archive = Buffer.from(await response.arrayBuffer());
 const digest = createHash("sha256").update(archive).digest("hex");
 if (digest !== target.sha256) {
   console.error(`Empreinte de ${asset} incorrecte : ${digest} au lieu de ${target.sha256}.`);
