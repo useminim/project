@@ -31,8 +31,8 @@ ulid = "3"
 
 # Stockage local chiffré (D-31)
 getrandom = "0.4"
-rusqlite = { version = "0.40", features = ["bundled-sqlcipher-vendored-openssl"] }
-rusqlite_migration = "2"
+rusqlite = { version = "0.43", features = ["bundled-sqlcipher-vendored-openssl"] }
+rusqlite_migration = "2.9"
 zeroize = "1"
 # Trousseau du système : un store par OS (D-31).
 apple-native-keyring-store = { version = "1", features = ["keychain"] }
@@ -48,10 +48,11 @@ sysinfo = { version = "0.40", default-features = false, features = ["system"] }
 # Encodage et décodage PNG / JPEG (conversions).
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 
-# Client HTTP du backend (D-37) : rustls avec le fournisseur ring, sans
-# OpenSSL ; certificats vérifiés par le magasin du système.
+# Client HTTP du backend (D-37) : rustls avec le fournisseur aws-lc-rs, sans
+# OpenSSL, qui négocie un échange de clés post-quantique (X25519MLKEM768)
+# quand le serveur le propose ; certificats vérifiés par le magasin du système.
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls-no-provider", "http2"] }
-rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12"] }
 tokio = { version = "1", features = ["time"] }
 wiremock = "0.6"
 

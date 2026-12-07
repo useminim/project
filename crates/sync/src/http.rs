@@ -20,7 +20,7 @@ static CRYPTO: Once = Once::new();
 pub(crate) fn client() -> reqwest::Result<Client> {
     CRYPTO.call_once(|| {
         // Un autre composant a pu installer un fournisseur : sans effet alors.
-        let _ = rustls::crypto::ring::default_provider().install_default();
+        let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
     });
     Client::builder()
         .timeout(TIMEOUT)

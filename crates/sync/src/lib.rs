@@ -3,7 +3,7 @@
 //! - [`SupabaseAuth`] : comptes (Supabase Auth), implémente `AuthProvider`.
 //!
 //! Les appels passent uniquement par ce client Rust : l'interface ne parle
-//! jamais au backend. TLS par rustls (fournisseur `ring`, sans OpenSSL),
+//! jamais au backend. TLS par rustls (fournisseur `aws-lc-rs`, sans OpenSSL),
 //! certificats vérifiés par le magasin du système.
 
 mod http;
