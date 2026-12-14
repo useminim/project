@@ -24,6 +24,6 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
-    "supabase": "2.122.0"
+    "supabase": "3.6.0"
   }
 }
