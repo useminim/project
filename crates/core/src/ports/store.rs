@@ -7,8 +7,9 @@
 use chrono::{DateTime, Utc};
 use thiserror::Error;
 
-use crate::document::{ContentHash, Document, DocumentStatus};
+use crate::document::{Document, DocumentStatus};
 use crate::execution::{ExecutionLog, ExecutionStatus};
+use crate::fingerprint::Fingerprint;
 use crate::id::{DocumentId, WorkflowId};
 use crate::waiting_zone::WaitingEntry;
 use crate::workflow::Workflow;
@@ -219,7 +220,7 @@ pub trait DocumentRepository: Send + Sync {
     /// # Erreurs
     ///
     /// Renvoie une erreur si le stockage échoue.
-    fn find_by_hash(&self, sha256: &ContentHash) -> Result<Option<Document>, StoreError>;
+    fn find_by_hash(&self, sha256: &Fingerprint) -> Result<Option<Document>, StoreError>;
 
     /// Fait passer le document au statut `status`, si la transition est
     /// permise (voir [`DocumentStatus::can_become`]). Renvoie `false` si le

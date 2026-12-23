@@ -11,8 +11,9 @@ use chrono::{DateTime, Duration, Utc};
 use ulid::Ulid;
 
 use crate::action::{Action, ActionKind};
-use crate::document::{ContentHash, Document, DocumentOrigin, DocumentStatus};
+use crate::document::{Document, DocumentOrigin, DocumentStatus};
 use crate::execution::{ActionRecord, ActionStatus, ExecutionLog, ExecutionStatus};
+use crate::fingerprint::Fingerprint;
 use crate::id::{DocumentId, RunId, UserId, WorkflowId};
 use crate::ports::DocumentKind;
 use crate::template::Template;
@@ -47,8 +48,8 @@ pub fn run_id(n: u128) -> RunId {
 
 /// Empreinte dont chaque octet vaut `byte`.
 #[must_use]
-pub const fn content_hash(byte: u8) -> ContentHash {
-    ContentHash::from_bytes([byte; 32])
+pub const fn fingerprint(byte: u8) -> Fingerprint {
+    Fingerprint::from_bytes([byte; 32])
 }
 
 /// Facture PDF déposée à la main, en attente de traitement, reçue `n`
@@ -60,7 +61,7 @@ pub fn document(id: DocumentId, n: u8) -> Document {
         id,
         path: PathBuf::from("/documents").join(&name),
         original_name: name,
-        sha256: content_hash(n),
+        sha256: fingerprint(n),
         size: 1024,
         kind: DocumentKind::Pdf,
         origin: DocumentOrigin::Manual,

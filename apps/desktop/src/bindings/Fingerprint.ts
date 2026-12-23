@@ -3,6 +3,9 @@
 /**
  * Empreinte SHA-256 du contenu d'un fichier (D-33), écrite en 64 caractères
  * hexadécimaux minuscules, comme `sha256sum` ou `Get-FileHash`. Elle ne
- * révèle rien du contenu.
+ * révèle rien du contenu : elle peut apparaître dans les logs.
+ *
+ * Elle sert à repérer un document déjà reçu et à vérifier, avant d'annuler
+ * une opération, que le fichier produit n'a pas changé.
  */
 export type Fingerprint = string;

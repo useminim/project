@@ -5,8 +5,9 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use chrono::{DateTime, Utc};
 
-use crate::document::{ContentHash, Document, DocumentStatus};
+use crate::document::{Document, DocumentStatus};
 use crate::execution::ExecutionLog;
+use crate::fingerprint::Fingerprint;
 use crate::id::{DocumentId, RunId, WorkflowId};
 use crate::ports::{
     DocumentRepository, ExecutionLogQuery, ExecutionLogRepository, PRIORITY_STEP, StoreError,
@@ -197,7 +198,7 @@ impl DocumentRepository for InMemoryDocumentRepository {
         Ok(lock(&self.documents).get(&id).cloned())
     }
 
-    fn find_by_hash(&self, sha256: &ContentHash) -> Result<Option<Document>, StoreError> {
+    fn find_by_hash(&self, sha256: &Fingerprint) -> Result<Option<Document>, StoreError> {
         Ok(lock(&self.documents)
             .values()
             .filter(|document| document.sha256 == *sha256)

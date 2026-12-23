@@ -6,14 +6,19 @@
 //! de l'interface.
 
 mod database;
+mod dates;
+mod documents;
 mod errors;
 mod executions;
 mod key;
+mod waiting_zone;
 mod workflows;
 
 pub use database::{
     Database, OpenError, QuarantineReason, Quarantined, open_or_recover, quarantine,
 };
+pub use documents::SqliteDocumentRepository;
 pub use executions::SqliteExecutionLogRepository;
 pub use key::{DatabaseKey, FileKeyProvider, InMemoryKeyProvider, KEY_LEN, KeyError, KeyProvider};
+pub use waiting_zone::SqliteWaitingZoneRepository;
 pub use workflows::SqliteWorkflowRepository;

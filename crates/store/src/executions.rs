@@ -6,6 +6,7 @@ use minim_core::{DocumentId, ExecutionLog, ExecutionStatus};
 use rusqlite::{ErrorCode, ToSql, params};
 
 use crate::database::Database;
+use crate::dates::nanos;
 use crate::errors::{corrupted, unavailable};
 
 /// [`ExecutionLogRepository`] dans la base chiffrée.
@@ -30,16 +31,6 @@ impl SqliteExecutionLogRepository {
             .collect()
     }
 }
-
-/// Date en nanosecondes depuis l'époque Unix, pour trier et filtrer.
-fn nanos(date: DateTime<Utc>) -> Result<i64, StoreError> {
-    date.timestamp_nanos_opt()
-        .ok_or_else(|| corrupted(DateOutOfRange))
-}
-
-#[derive(Debug, thiserror::Error)]
-#[error("date hors de la plage enregistrable (1677-2262)")]
-struct DateOutOfRange;
 
 /// Nom du statut, identique à sa forme JSON (vérifié par un test).
 const fn status_name(status: ExecutionStatus) -> &'static str {

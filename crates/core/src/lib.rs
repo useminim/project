@@ -9,6 +9,7 @@ pub mod actions;
 pub mod document;
 pub mod execution;
 pub mod field;
+pub mod fingerprint;
 pub mod id;
 pub mod matching;
 pub mod ports;
@@ -28,11 +29,11 @@ pub use action::{
     Action, ActionKind, ConvertFormat, DEFAULT_DPI, DEFAULT_JPEG_QUALITY, DPI_RANGE, ExportFormat,
 };
 pub use document::{
-    ContentHash, ContentHashError, Document, DocumentOrigin, DocumentStatus, DocumentSummary,
-    StatusTransitionError,
+    Document, DocumentOrigin, DocumentStatus, DocumentSummary, StatusTransitionError,
 };
 pub use execution::{ActionRecord, ActionStatus, ExecutionLog, ExecutionStatus};
 pub use field::{FieldName, FieldNameError};
+pub use fingerprint::{Fingerprint, FingerprintError};
 pub use id::{DocumentId, IdError, OrganizationId, ProfileId, RunId, UserId, WorkflowId};
 pub use profile::{DetectedField, DocumentProfile, FileInfo, TextSource};
 pub use redacted::{REDACTED, Redacted};

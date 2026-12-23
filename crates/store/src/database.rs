@@ -11,13 +11,18 @@ use rusqlite::{Connection, ErrorCode};
 use rusqlite_migration::{M, Migrations, SchemaVersion};
 use thiserror::Error;
 
+use crate::documents::SqliteDocumentRepository;
 use crate::executions::SqliteExecutionLogRepository;
 use crate::key::{DatabaseKey, KeyError, KeyProvider};
+use crate::waiting_zone::SqliteWaitingZoneRepository;
 use crate::workflows::SqliteWorkflowRepository;
 
 /// Migrations du schéma, dans l'ordre. Une migration publiée n'est jamais
 /// modifiée : on en ajoute une nouvelle.
-const MIGRATIONS: &[M<'static>] = &[M::up(include_str!("../migrations/001_initial.sql"))];
+const MIGRATIONS: &[M<'static>] = &[
+    M::up(include_str!("../migrations/001_initial.sql")),
+    M::up(include_str!("../migrations/002_documents.sql")),
+];
 
 /// Échec de l'ouverture de la base.
 ///
@@ -95,6 +100,18 @@ impl Database {
     #[must_use]
     pub fn execution_logs(&self) -> SqliteExecutionLogRepository {
         SqliteExecutionLogRepository::new(self.clone())
+    }
+
+    /// Dépôt des documents reçus.
+    #[must_use]
+    pub fn documents(&self) -> SqliteDocumentRepository {
+        SqliteDocumentRepository::new(self.clone())
+    }
+
+    /// Dépôt de la zone d'attente.
+    #[must_use]
+    pub fn waiting_zone(&self) -> SqliteWaitingZoneRepository {
+        SqliteWaitingZoneRepository::new(self.clone())
     }
 
     /// Verrouille la connexion. Un panic pendant une transaction l'annule ;
