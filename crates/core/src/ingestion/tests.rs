@@ -213,9 +213,14 @@ fn puts_a_duplicate_of_a_processed_document_in_the_waiting_zone() {
 
     let reception = f.ingestion.receive(&copy, DocumentOrigin::Manual).unwrap();
 
-    let Reception::AlreadyProcessed(summary) = reception else {
+    let Reception::AlreadyProcessed {
+        document: summary,
+        original_id: original_of,
+    } = reception
+    else {
         panic!("réception inattendue : {reception:?}");
     };
+    assert_eq!(original_of, original);
     assert_eq!(summary.status, DocumentStatus::Waiting);
     assert_eq!(
         f.waiting_zone.list().unwrap()[0].reason,
@@ -321,12 +326,17 @@ fn resumes_interrupted_documents_without_redoing_logged_actions() {
             fingerprint: Fingerprint::of(b"contenu"),
         }],
     }];
-    for document in [&untouched, &done] {
+    // Reçu mais pas encore traité : à traiter aussi.
+    let received = samples::document(samples::document_id(3), 3);
+    for document in [&untouched, &done, &received] {
         f.documents.save(document).unwrap();
     }
     f.logs.append(&log).unwrap();
 
-    assert_eq!(f.ingestion.resume_interrupted().unwrap(), [untouched.id]);
+    assert_eq!(
+        f.ingestion.resume_interrupted().unwrap(),
+        [untouched.id, received.id]
+    );
 
     assert_eq!(
         f.documents.get(untouched.id).unwrap().unwrap().status,
@@ -426,4 +436,26 @@ fn waits_when_the_file_keeps_changing() {
         f.documents.get(id).unwrap().unwrap().status,
         DocumentStatus::Waiting
     );
+}
+
+#[test]
+fn ignores_a_document_without_touching_the_file() {
+    let f = fixture();
+    let file = write(f.dir.path(), "courrier.pdf", "contenu");
+    let id = accepted(f.ingestion.receive(&file, DocumentOrigin::Manual).unwrap());
+    f.ingestion.process(id).unwrap();
+    assert_eq!(f.waiting_zone.list().unwrap().len(), 1);
+
+    f.ingestion.ignore(id).unwrap();
+
+    assert_eq!(f.waiting_zone.list().unwrap(), []);
+    assert_eq!(
+        f.documents.get(id).unwrap().unwrap().status,
+        DocumentStatus::Ignored
+    );
+    assert!(file.is_file(), "le fichier de l'utilisateur est intact");
+    assert!(matches!(
+        f.ingestion.ignore(id),
+        Err(IngestionError::NotProcessable(DocumentStatus::Ignored))
+    ));
 }

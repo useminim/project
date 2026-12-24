@@ -9,7 +9,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use chrono::Utc;
-use minim_core::ports::{ExecutionLogRepository, WorkflowRepository};
+use minim_core::ports::{
+    DocumentRepository, ExecutionLogRepository, WaitingZoneRepository, WorkflowRepository,
+};
 use minim_store::{
     DatabaseKey, FileKeyProvider, KeyError, KeyProvider, OpenError, QuarantineReason,
     open_or_recover,
@@ -69,6 +71,10 @@ pub struct Repositories {
     pub workflows: Arc<dyn WorkflowRepository>,
     /// Journal des exécutions.
     pub execution_logs: Arc<dyn ExecutionLogRepository>,
+    /// Documents reçus.
+    pub documents: Arc<dyn DocumentRepository>,
+    /// Zone d'attente.
+    pub waiting_zone: Arc<dyn WaitingZoneRepository>,
 }
 
 /// Stockage tel qu'il est au démarrage, géré par Tauri.
@@ -163,6 +169,8 @@ pub fn open(directory: &Path) -> Storage {
             repositories: Some(Repositories {
                 workflows: Arc::new(database.workflows()),
                 execution_logs: Arc::new(database.execution_logs()),
+                documents: Arc::new(database.documents()),
+                waiting_zone: Arc::new(database.waiting_zone()),
             }),
             status: StorageStatus {
                 available: true,
