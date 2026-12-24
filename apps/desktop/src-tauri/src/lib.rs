@@ -101,6 +101,7 @@ pub fn run() -> tauri::Result<()> {
                         waiting_zone: Arc::clone(&repositories.waiting_zone),
                         workflows: Arc::clone(&repositories.workflows),
                         logs: Arc::clone(&repositories.execution_logs),
+                        copies: Arc::clone(&repositories.copies),
                     },
                     Arc::new(StdFileSystem),
                     Arc::clone(&converter),
@@ -147,6 +148,11 @@ fn start_ingestion(
             tracing::warn!(%error, "événement de traitement non transmis");
         }
     });
+    match service.purge_orphan_copies() {
+        Ok(0) => {}
+        Ok(removed) => tracing::info!(removed, "copies chiffrées orphelines supprimées"),
+        Err(error) => tracing::warn!(%error, "purge des copies chiffrées impossible"),
+    }
     let pending = service.resume_interrupted();
     let queue = match ingestion::IngestionQueue::start(
         service,

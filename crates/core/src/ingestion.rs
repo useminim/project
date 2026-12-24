@@ -31,8 +31,9 @@ use crate::execution::{ActionStatus, ExecutionLog, ExecutionStatus};
 use crate::id::{DocumentId, RunId};
 use crate::matching::{FileFacts, MatchDecision, decide};
 use crate::ports::{
-    Clock, DocumentConverter, DocumentKind, DocumentRepository, ExecutionLogRepository, FileSystem,
-    IdGenerator, StoreError, WaitingZoneRepository, WorkflowRepository,
+    Clock, DocumentConverter, DocumentCopies, DocumentKind, DocumentRepository,
+    ExecutionLogRepository, FileSystem, IdGenerator, StoreError, WaitingZoneRepository,
+    WorkflowRepository,
 };
 use crate::trial::LocalDate;
 use crate::waiting_zone::{WaitingEntry, WaitingReason};
@@ -110,6 +111,7 @@ pub struct IngestionService {
     waiting_zone: Arc<dyn WaitingZoneRepository>,
     workflows: Arc<dyn WorkflowRepository>,
     logs: Arc<dyn ExecutionLogRepository>,
+    copies: Arc<dyn DocumentCopies>,
     fs: Arc<dyn FileSystem>,
     converter: Arc<dyn DocumentConverter>,
     clock: Arc<dyn Clock>,
@@ -128,6 +130,8 @@ pub struct IngestionStores {
     pub workflows: Arc<dyn WorkflowRepository>,
     /// Journal des exécutions.
     pub logs: Arc<dyn ExecutionLogRepository>,
+    /// Copies chiffrées des documents en zone d'attente (D-40).
+    pub copies: Arc<dyn DocumentCopies>,
 }
 
 impl IngestionService {
@@ -147,6 +151,7 @@ impl IngestionService {
             waiting_zone: stores.waiting_zone,
             workflows: stores.workflows,
             logs: stores.logs,
+            copies: stores.copies,
             fs,
             converter,
             clock,
@@ -207,7 +212,7 @@ impl IngestionService {
                 document.status = DocumentStatus::Waiting;
                 self.documents.save(&document)?;
                 self.wait(
-                    document.id,
+                    &document,
                     WaitingReason::AlreadyProcessed {
                         original_id: previous.id,
                     },
@@ -247,7 +252,7 @@ impl IngestionService {
         ) {
             return Err(IngestionError::NotProcessable(document.status));
         }
-        self.waiting_zone.remove(id)?;
+        self.leave_waiting_zone(id)?;
         self.set_status(&mut document, DocumentStatus::Processing)?;
 
         let workflows = self.workflows.list()?;
@@ -381,8 +386,32 @@ impl IngestionService {
         if !document.status.can_become(DocumentStatus::Ignored) {
             return Err(IngestionError::NotProcessable(document.status));
         }
-        self.waiting_zone.remove(id)?;
+        self.leave_waiting_zone(id)?;
         self.set_status(&mut document, DocumentStatus::Ignored)
+    }
+
+    /// Au démarrage : supprime les copies chiffrées qui n'ont plus d'entrée en
+    /// zone d'attente (arrêt brutal, base mise de côté), et renvoie leur
+    /// nombre.
+    ///
+    /// # Erreurs
+    ///
+    /// [`IngestionError::Store`] si la zone d'attente ne peut pas être lue,
+    /// [`IngestionError::File`] si les copies ne peuvent pas être listées.
+    pub fn purge_orphan_copies(&self) -> Result<usize, IngestionError> {
+        let waiting: Vec<DocumentId> = self
+            .waiting_zone
+            .list()?
+            .into_iter()
+            .map(|entry| entry.document_id)
+            .collect();
+        let mut removed = 0;
+        for id in self.copies.stored().map_err(IngestionError::File)? {
+            if !waiting.contains(&id) && self.copies.remove(id).map_err(IngestionError::File)? {
+                removed += 1;
+            }
+        }
+        Ok(removed)
     }
 
     fn send_to_waiting_zone(
@@ -391,16 +420,31 @@ impl IngestionService {
         reason: WaitingReason,
     ) -> Result<Processing, IngestionError> {
         self.set_status(document, DocumentStatus::Waiting)?;
-        self.wait(document.id, reason.clone())?;
+        self.wait(document, reason.clone())?;
         Ok(Processing::Waiting(reason))
     }
 
-    fn wait(&self, document_id: DocumentId, reason: WaitingReason) -> Result<(), IngestionError> {
+    /// Place le document en zone d'attente et garde sa copie chiffrée
+    /// (D-40). Une copie impossible (disque plein) n'empêche pas l'attente :
+    /// l'original est encore à sa place.
+    fn wait(&self, document: &Document, reason: WaitingReason) -> Result<(), IngestionError> {
         self.waiting_zone.put(&WaitingEntry {
-            document_id,
+            document_id: document.id,
             reason,
             entered_at: self.clock.now(),
         })?;
+        if let Err(error) = self.copies.store(document.id, &document.path) {
+            tracing::warn!(document = %document.id, kind = ?error.kind(), "copie chiffrée impossible");
+        }
+        Ok(())
+    }
+
+    /// Retire le document de la zone d'attente, avec sa copie chiffrée.
+    fn leave_waiting_zone(&self, id: DocumentId) -> Result<(), IngestionError> {
+        self.waiting_zone.remove(id)?;
+        if let Err(error) = self.copies.remove(id) {
+            tracing::warn!(document = %id, kind = ?error.kind(), "copie chiffrée non supprimée");
+        }
         Ok(())
     }
 
