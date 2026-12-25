@@ -37,6 +37,8 @@ zeroize = "1"
 # Copies chiffrées des documents en zone d'attente (D-40).
 aes-gcm = { version = "0.11", default-features = false, features = ["aes", "alloc", "zeroize"] }
 hkdf = "0.13"
+# Parcours des dossiers déposés (#72).
+walkdir = "2"
 # Trousseau du système : un store par OS (D-31).
 apple-native-keyring-store = { version = "1", features = ["keychain"] }
 keyring-core = "1"

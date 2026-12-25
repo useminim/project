@@ -2522,6 +2522,7 @@ dependencies = [
  "tracing-appender",
  "tracing-subscriber",
  "ts-rs",
+ "walkdir",
  "windows-native-keyring-store",
  "zbus-secret-service-keyring-store",
 ]

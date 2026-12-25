@@ -1,5 +1,7 @@
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { Toaster } from "./components/Toaster";
+import { DropZone } from "./shell/DropZone";
+import { IngestionPanel } from "./shell/IngestionPanel";
 import { SectionView } from "./shell/SectionView";
 import { Sidebar } from "./shell/Sidebar";
 import { StorageBanner } from "./shell/StorageBanner";
@@ -17,6 +19,8 @@ export function App() {
           <SectionView section={section} />
         </main>
       </div>
+      <IngestionPanel />
+      <DropZone />
       <Toaster />
     </ErrorBoundary>
   );

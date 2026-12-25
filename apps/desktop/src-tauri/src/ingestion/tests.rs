@@ -206,3 +206,25 @@ fn runs_batches_on_its_own_thread_and_reports_the_end() {
     assert_eq!(summary.processed, 1);
     assert_eq!(queue.submit(Work::Files(Vec::new())).unwrap(), batch + 1);
 }
+
+#[test]
+fn walks_a_dropped_folder() {
+    let f = fixture();
+    let folder = f.dir.path().join("Scans");
+    fs::create_dir_all(folder.join("2026")).unwrap();
+    write(&folder.join("2026"), "facture-1.pdf", "un");
+    write(&folder, "courrier.pdf", "deux");
+    write(&folder, ".DS_Store", "système");
+
+    let (summary, events) = run(
+        &f,
+        IngestionLimits::default(),
+        Work::Files(vec![folder]),
+        false,
+    );
+
+    assert_eq!(summary.total, 2, "le fichier caché est ignoré");
+    assert_eq!(summary.processed, 1);
+    assert_eq!(summary.waiting, 1);
+    assert_eq!(events.len(), 2);
+}
