@@ -49,7 +49,12 @@ pub enum Reception {
     Accepted(DocumentSummary),
     /// Ce contenu a déjà été traité : le document est enregistré et placé en
     /// zone d'attente, sans être traité (D-39).
-    AlreadyProcessed(DocumentSummary),
+    AlreadyProcessed {
+        /// Le nouveau document, en zone d'attente.
+        document: DocumentSummary,
+        /// Premier document reçu avec ce contenu.
+        original_id: DocumentId,
+    },
     /// Ce contenu est déjà reçu et pas encore terminé : rien n'est enregistré
     /// (D-39). Le résumé du lot le compte comme « déjà en cours ».
     AlreadyInProgress,
@@ -207,7 +212,10 @@ impl IngestionService {
                         original_id: previous.id,
                     },
                 )?;
-                Ok(Reception::AlreadyProcessed(document.summary()))
+                Ok(Reception::AlreadyProcessed {
+                    document: document.summary(),
+                    original_id: previous.id,
+                })
             }
             _ => {
                 self.documents.save(&document)?;
@@ -322,7 +330,8 @@ impl IngestionService {
     }
 
     /// Au démarrage : reprend les documents restés en cours après un arrêt
-    /// brutal, et renvoie ceux qui sont à traiter de nouveau.
+    /// brutal, et renvoie tous ceux qui attendent d'être traités (repris, ou
+    /// reçus mais pas encore traités), du plus ancien au plus récent.
     ///
     /// Une action déjà inscrite au journal n'est jamais refaite : un document
     /// dont une exécution a réussi est considéré comme traité, à
@@ -332,7 +341,6 @@ impl IngestionService {
     ///
     /// [`IngestionError::Store`] si le stockage échoue.
     pub fn resume_interrupted(&self) -> Result<Vec<DocumentId>, IngestionError> {
-        let mut to_process = Vec::new();
         for mut document in self.documents.list_by_status(DocumentStatus::Processing)? {
             let logs = self.logs.for_document(document.id)?;
             let succeeded: Vec<&ExecutionLog> = logs
@@ -341,7 +349,6 @@ impl IngestionService {
                 .collect();
             if succeeded.is_empty() {
                 self.set_status(&mut document, DocumentStatus::Pending)?;
-                to_process.push(document.id);
             } else {
                 if let Some(location) = final_location(&succeeded) {
                     document.path = location;
@@ -349,7 +356,33 @@ impl IngestionService {
                 self.set_status(&mut document, DocumentStatus::Processed)?;
             }
         }
-        Ok(to_process)
+        Ok(self
+            .documents
+            .list_by_status(DocumentStatus::Pending)?
+            .into_iter()
+            .map(|document| document.id)
+            .collect())
+    }
+
+    /// Écarte le document `id` : minim ne le traite plus, et il quitte la zone
+    /// d'attente. Le fichier de l'utilisateur n'est pas touché (D-39). Sert à
+    /// « Retirer de la liste » et à l'annulation d'un lot.
+    ///
+    /// # Erreurs
+    ///
+    /// [`IngestionError::UnknownDocument`] si le document n'existe pas,
+    /// [`IngestionError::NotProcessable`] s'il est en cours ou déjà traité,
+    /// [`IngestionError::Store`] si le stockage échoue.
+    pub fn ignore(&self, id: DocumentId) -> Result<(), IngestionError> {
+        let mut document = self
+            .documents
+            .get(id)?
+            .ok_or(IngestionError::UnknownDocument)?;
+        if !document.status.can_become(DocumentStatus::Ignored) {
+            return Err(IngestionError::NotProcessable(document.status));
+        }
+        self.waiting_zone.remove(id)?;
+        self.set_status(&mut document, DocumentStatus::Ignored)
     }
 
     fn send_to_waiting_zone(
