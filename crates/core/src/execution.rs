@@ -3,14 +3,14 @@
 
 use std::fmt;
 use std::path::PathBuf;
-use std::str::FromStr;
 
 use chrono::{DateTime, Utc};
-use serde::de::Error as _;
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde::{Deserialize, Serialize};
 
 use crate::action::ActionKind;
 use crate::id::{DocumentId, RunId, WorkflowId};
+
+pub use crate::fingerprint::{Fingerprint, FingerprintError};
 
 /// Entrée du journal pour une exécution de workflow sur un document.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -119,86 +119,6 @@ impl fmt::Debug for FileOperation {
     }
 }
 
-/// Empreinte SHA-256 du contenu d'un fichier (D-33), écrite en 64 caractères
-/// hexadécimaux minuscules, comme `sha256sum` ou `Get-FileHash`. Elle ne
-/// révèle rien du contenu.
-#[derive(Clone, Copy, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(type = "string"))]
-pub struct Fingerprint([u8; 32]);
-
-/// Empreinte mal écrite.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-#[error("une empreinte s'écrit avec 64 caractères hexadécimaux minuscules")]
-pub struct FingerprintError;
-
-impl Fingerprint {
-    /// Empreinte à partir de ses 32 octets.
-    #[must_use]
-    pub const fn from_bytes(bytes: [u8; 32]) -> Self {
-        Self(bytes)
-    }
-
-    /// Empreinte d'un contenu en mémoire.
-    #[must_use]
-    pub fn of(content: &[u8]) -> Self {
-        use sha2::{Digest as _, Sha256};
-        Self(Sha256::digest(content).into())
-    }
-}
-
-impl fmt::Display for Fingerprint {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.0.iter().try_for_each(|byte| write!(f, "{byte:02x}"))
-    }
-}
-
-impl fmt::Debug for Fingerprint {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "Fingerprint({self})")
-    }
-}
-
-impl FromStr for Fingerprint {
-    type Err = FingerprintError;
-
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        let digits = s.as_bytes();
-        if digits.len() != 64 {
-            return Err(FingerprintError);
-        }
-        let mut bytes = [0_u8; 32];
-        let (pairs, _) = digits.as_chunks::<2>();
-        for (byte, &[high, low]) in bytes.iter_mut().zip(pairs) {
-            let high = hex_value(high).ok_or(FingerprintError)?;
-            let low = hex_value(low).ok_or(FingerprintError)?;
-            *byte = (high << 4) | low;
-        }
-        Ok(Self(bytes))
-    }
-}
-
-const fn hex_value(digit: u8) -> Option<u8> {
-    match digit {
-        b'0'..=b'9' => Some(digit - b'0'),
-        b'a'..=b'f' => Some(digit - b'a' + 10),
-        _ => None,
-    }
-}
-
-impl Serialize for Fingerprint {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.collect_str(self)
-    }
-}
-
-impl<'de> Deserialize<'de> for Fingerprint {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        String::deserialize(deserializer)?
-            .parse()
-            .map_err(D::Error::custom)
-    }
-}
-
 /// Résultat d'une action.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -275,18 +195,6 @@ mod tests {
         assert_eq!(record.operations.len(), 2);
         assert!(record.operations[0].kind.creates_a_file());
         assert_eq!(serde_json::to_value(&record).unwrap(), value);
-    }
-
-    #[test]
-    fn rejects_a_malformed_fingerprint() {
-        for text in [
-            "",
-            "AB".repeat(32).as_str(),
-            "zz".repeat(32).as_str(),
-            "ab".repeat(31).as_str(),
-        ] {
-            assert!(text.parse::<Fingerprint>().is_err(), "{text}");
-        }
     }
 
     #[test]

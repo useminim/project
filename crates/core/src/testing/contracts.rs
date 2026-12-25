@@ -284,7 +284,7 @@ pub fn document_repository_contract(repo: &dyn DocumentRepository) {
         repo.find_by_hash(&second.sha256).unwrap(),
         Some(second.clone())
     );
-    assert_eq!(repo.find_by_hash(&samples::content_hash(99)).unwrap(), None);
+    assert_eq!(repo.find_by_hash(&samples::fingerprint(99)).unwrap(), None);
     assert_eq!(
         repo.list_by_status(DocumentStatus::Pending).unwrap(),
         [first.clone(), second.clone(), same_time.clone()],

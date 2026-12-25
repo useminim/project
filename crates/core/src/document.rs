@@ -7,96 +7,14 @@
 
 use std::fmt;
 use std::path::PathBuf;
-use std::str::FromStr;
 
 use chrono::{DateTime, Utc};
-use serde::de::Error as _;
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+use crate::fingerprint::Fingerprint;
 use crate::id::DocumentId;
 use crate::ports::DocumentKind;
-
-/// Empreinte SHA-256 du contenu d'un fichier, pour reconnaître un document
-/// déjà reçu même s'il a été renommé ou déplacé.
-///
-/// Sérialisée en 64 caractères hexadécimaux minuscules.
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(type = "string"))]
-pub struct ContentHash([u8; 32]);
-
-/// Erreur de lecture d'une empreinte.
-#[derive(Debug, Clone, PartialEq, Eq, Error)]
-#[error("une empreinte SHA-256 s'écrit avec 64 caractères hexadécimaux")]
-pub struct ContentHashError;
-
-impl ContentHash {
-    /// Construit une empreinte à partir de ses 32 octets.
-    #[must_use]
-    pub const fn from_bytes(bytes: [u8; 32]) -> Self {
-        Self(bytes)
-    }
-
-    /// Octets de l'empreinte.
-    #[must_use]
-    pub const fn as_bytes(&self) -> &[u8; 32] {
-        &self.0
-    }
-}
-
-impl fmt::Display for ContentHash {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.0.iter().try_for_each(|byte| write!(f, "{byte:02x}"))
-    }
-}
-
-// L'empreinte ne révèle rien du contenu : elle peut apparaître dans les logs.
-impl fmt::Debug for ContentHash {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "ContentHash({self})")
-    }
-}
-
-impl FromStr for ContentHash {
-    type Err = ContentHashError;
-
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        let digits = s.as_bytes();
-        if digits.len() != 64 {
-            return Err(ContentHashError);
-        }
-        let mut bytes = [0_u8; 32];
-        let (pairs, _) = digits.as_chunks::<2>();
-        for (byte, &[high, low]) in bytes.iter_mut().zip(pairs) {
-            let high = hex_value(high).ok_or(ContentHashError)?;
-            let low = hex_value(low).ok_or(ContentHashError)?;
-            *byte = (high << 4) | low;
-        }
-        Ok(Self(bytes))
-    }
-}
-
-/// Valeur d'un chiffre hexadécimal minuscule.
-const fn hex_value(digit: u8) -> Option<u8> {
-    match digit {
-        b'0'..=b'9' => Some(digit - b'0'),
-        b'a'..=b'f' => Some(digit - b'a' + 10),
-        _ => None,
-    }
-}
-
-impl Serialize for ContentHash {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.collect_str(self)
-    }
-}
-
-impl<'de> Deserialize<'de> for ContentHash {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let s = String::deserialize(deserializer)?;
-        s.parse().map_err(D::Error::custom)
-    }
-}
 
 /// Provenance d'un document.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -183,7 +101,7 @@ pub struct Document {
     /// Nom du fichier à sa réception, extension comprise.
     pub original_name: String,
     /// Empreinte du contenu à la réception.
-    pub sha256: ContentHash,
+    pub sha256: Fingerprint,
     /// Taille en octets à la réception.
     pub size: u64,
     /// Format du document.
@@ -371,31 +289,6 @@ mod tests {
 
         document.status = DocumentStatus::Processing;
         assert!(document.reprocess().is_err());
-    }
-
-    #[test]
-    fn writes_the_hash_in_lowercase_hexadecimal() {
-        let hash = samples::content_hash(0xab);
-        let text = hash.to_string();
-
-        assert_eq!(text, "ab".repeat(32));
-        assert_eq!(text.parse::<ContentHash>(), Ok(hash));
-        assert_eq!(serde_json::to_value(hash).unwrap(), json!("ab".repeat(32)));
-    }
-
-    #[test]
-    fn rejects_an_invalid_hash() {
-        let invalid = [
-            String::new(),
-            "a".repeat(63),
-            "a".repeat(65),
-            "AB".repeat(32),
-            "zz".repeat(32),
-        ];
-        for text in invalid {
-            assert_eq!(text.parse::<ContentHash>(), Err(ContentHashError), "{text}");
-        }
-        assert!(serde_json::from_value::<ContentHash>(json!("abc")).is_err());
     }
 
     #[test]

@@ -9,7 +9,10 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use minim_core::ports::{ExecutionLogRepository as _, WorkflowRepository as _};
+use minim_core::ports::{
+    DocumentRepository as _, ExecutionLogRepository as _, WaitingZoneRepository as _,
+    WorkflowRepository as _,
+};
 use minim_core::testing::{contracts, samples};
 use minim_store::{
     Database, DatabaseKey, InMemoryKeyProvider, KeyError, KeyProvider, OpenError, QuarantineReason,
@@ -40,6 +43,60 @@ fn execution_log_repository_passes_the_contract() {
     let database = Database::open(&path, &DatabaseKey::generate().unwrap()).unwrap();
 
     contracts::execution_log_repository_contract(&database.execution_logs());
+}
+
+#[test]
+fn document_repository_passes_the_contract() {
+    let (_dir, path) = temp_db();
+    let database = Database::open(&path, &DatabaseKey::generate().unwrap()).unwrap();
+
+    contracts::document_repository_contract(&database.documents());
+}
+
+#[test]
+fn waiting_zone_repository_passes_the_contract() {
+    let (_dir, path) = temp_db();
+    let database = Database::open(&path, &DatabaseKey::generate().unwrap()).unwrap();
+
+    contracts::waiting_zone_repository_contract(&database.waiting_zone());
+}
+
+#[test]
+fn never_writes_a_document_path_in_clear() {
+    let (dir, path) = temp_db();
+    let key = DatabaseKey::generate().unwrap();
+    let mut document = samples::document(samples::document_id(1), 1);
+    document.path = PathBuf::from("/home/alice/TEMOIN-PATIENT-DUPONT/ordonnance.pdf");
+    {
+        let database = Database::open(&path, &key).unwrap();
+        database.documents().save(&document).unwrap();
+        for entry in fs::read_dir(dir.path()).unwrap() {
+            assert!(!contains(&entry.unwrap().path(), b"TEMOIN-PATIENT-DUPONT"));
+        }
+    }
+    for entry in fs::read_dir(dir.path()).unwrap() {
+        assert!(!contains(&entry.unwrap().path(), b"TEMOIN-PATIENT-DUPONT"));
+    }
+}
+
+#[test]
+fn keeps_documents_after_reopening() {
+    let (_dir, path) = temp_db();
+    let key = DatabaseKey::generate().unwrap();
+    let document = samples::document(samples::document_id(1), 1);
+    let entry = samples::waiting_entry(document.id, samples::date(0));
+    {
+        let database = Database::open(&path, &key).unwrap();
+        database.documents().save(&document).unwrap();
+        database.waiting_zone().put(&entry).unwrap();
+    }
+
+    let database = Database::open(&path, &key).unwrap();
+    assert_eq!(
+        database.documents().get(document.id).unwrap(),
+        Some(document)
+    );
+    assert_eq!(database.waiting_zone().list().unwrap(), [entry]);
 }
 
 #[test]
