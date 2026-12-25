@@ -4,6 +4,7 @@ pub mod account;
 pub mod commands;
 pub mod diagnostics;
 pub mod error;
+pub mod ingestion;
 pub mod keychain;
 pub mod logging;
 pub mod pdf;
@@ -11,11 +12,14 @@ pub mod storage;
 
 use std::sync::Arc;
 
-use minim_core::ports::{SystemClock, UlidGenerator};
-use minim_core::{AccountService, TrialService, WorkflowService};
-use tauri::Manager;
+use minim_core::ports::{StdFileSystem, SystemClock, UlidGenerator};
+use minim_core::{
+    AccountService, IngestionService, IngestionStores, TrialService, WorkflowService,
+};
+use tauri::{Emitter as _, Manager};
 
 use crate::commands::account::Account;
+use crate::commands::ingestion::Ingestion;
 use crate::commands::trials::Trials;
 use crate::commands::workflows::Workflows;
 
@@ -74,20 +78,39 @@ pub fn run() -> tauri::Result<()> {
                     ids.clone(),
                 )
             });
+            let local_date: minim_core::trial::LocalDate =
+                Arc::new(|date: chrono::DateTime<chrono::Utc>| {
+                    date.with_timezone(&chrono::Local).date_naive()
+                });
             let trials = storage.repositories.as_ref().zip(workflows.clone()).map(
                 |(repositories, workflows)| {
                     TrialService::new(
                         workflows,
                         Arc::clone(&repositories.execution_logs),
-                        converter,
+                        Arc::clone(&converter),
                         clock.clone(),
-                        ids,
-                        Arc::new(|date: chrono::DateTime<chrono::Utc>| {
-                            date.with_timezone(&chrono::Local).date_naive()
-                        }),
+                        ids.clone(),
+                        Arc::clone(&local_date),
                     )
                 },
             );
+            let ingestion = storage.repositories.as_ref().and_then(|repositories| {
+                let service = IngestionService::new(
+                    IngestionStores {
+                        documents: Arc::clone(&repositories.documents),
+                        waiting_zone: Arc::clone(&repositories.waiting_zone),
+                        workflows: Arc::clone(&repositories.workflows),
+                        logs: Arc::clone(&repositories.execution_logs),
+                        copies: Arc::clone(&repositories.copies),
+                    },
+                    Arc::new(StdFileSystem),
+                    Arc::clone(&converter),
+                    clock.clone(),
+                    ids.clone(),
+                    Arc::clone(&local_date),
+                );
+                start_ingestion(app.handle(), service)
+            });
             let accounts = account::provider();
             tracing::info!(configured = accounts.is_some(), "comptes");
             app.manage(Account(AccountService::new(
@@ -97,9 +120,60 @@ pub fn run() -> tauri::Result<()> {
             )));
             app.manage(Workflows(workflows));
             app.manage(Trials(trials));
+            app.manage(Ingestion(ingestion));
             app.manage(storage);
             Ok(())
         })
         .invoke_handler(commands::handler())
         .run(tauri::generate_context!())
+}
+
+/// Démarre la file de traitement, puis y place les documents laissés en
+/// attente par la session précédente (arrêt brutal compris).
+fn start_ingestion(
+    app: &tauri::AppHandle,
+    service: IngestionService,
+) -> Option<ingestion::IngestionQueue> {
+    let handle = app.clone();
+    let emit: ingestion::Emit = Arc::new(move |event| {
+        let sent = match event {
+            ingestion::IngestionEvent::Progress(progress) => {
+                handle.emit(ingestion::INGESTION_PROGRESS, progress)
+            }
+            ingestion::IngestionEvent::Finished(summary) => {
+                handle.emit(ingestion::INGESTION_FINISHED, summary)
+            }
+        };
+        if let Err(error) = sent {
+            tracing::warn!(%error, "événement de traitement non transmis");
+        }
+    });
+    match service.purge_orphan_copies() {
+        Ok(0) => {}
+        Ok(removed) => tracing::info!(removed, "copies chiffrées orphelines supprimées"),
+        Err(error) => tracing::warn!(%error, "purge des copies chiffrées impossible"),
+    }
+    let pending = service.resume_interrupted();
+    let queue = match ingestion::IngestionQueue::start(
+        service,
+        ingestion::IngestionLimits::default(),
+        emit,
+    ) {
+        Ok(queue) => queue,
+        Err(error) => {
+            tracing::error!(%error, "file de traitement non démarrée");
+            return None;
+        }
+    };
+    match pending {
+        Ok(ids) if !ids.is_empty() => {
+            tracing::info!(documents = ids.len(), "reprise des documents en attente");
+            if let Err(error) = queue.submit(ingestion::Work::Documents(ids)) {
+                tracing::warn!(%error, "reprise des documents impossible");
+            }
+        }
+        Ok(_) => {}
+        Err(error) => tracing::warn!(%error, "reprise des documents impossible"),
+    }
+    Some(queue)
 }

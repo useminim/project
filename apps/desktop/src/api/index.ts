@@ -9,6 +9,14 @@ export {
   signUp,
 } from "./account";
 export { pickFile, pickFolder } from "./dialog";
+export {
+  cancelIngestion,
+  INGESTION_FINISHED,
+  INGESTION_PROGRESS,
+  ingestPaths,
+  onIngestionFinished,
+  onIngestionProgress,
+} from "./ingestion";
 export { ApiError, invokeCommand, isCommandError, toCommandError } from "./invoke";
 export { getStorageStatus } from "./storage";
 export {

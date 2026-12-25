@@ -19,6 +19,8 @@
     "allow-reorder-workflows",
     "allow-preview-workflow-on-file",
     "allow-run-workflow-on-file",
+    "allow-ingest-paths",
+    "allow-cancel-ingestion",
     "allow-account-status",
     "allow-sign-in",
     "allow-sign-up",
