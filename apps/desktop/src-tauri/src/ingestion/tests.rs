@@ -4,8 +4,8 @@ use std::time::Duration;
 
 use minim_core::ports::{DocumentRepository as _, StdFileSystem};
 use minim_core::testing::memory::{
-    InMemoryDocumentRepository, InMemoryExecutionLogRepository, InMemoryWaitingZoneRepository,
-    InMemoryWorkflowRepository,
+    InMemoryDocumentCopies, InMemoryDocumentRepository, InMemoryExecutionLogRepository,
+    InMemoryWaitingZoneRepository, InMemoryWorkflowRepository,
 };
 use minim_core::testing::{FakeConverter, FixedClock, SequentialIds, samples};
 use minim_core::{DocumentStatus, IngestionStores, WorkflowDraft, WorkflowService};
@@ -32,6 +32,7 @@ fn fixture() -> Fixture {
             waiting_zone: Arc::new(InMemoryWaitingZoneRepository::default()),
             workflows: workflow_repository.clone(),
             logs: Arc::new(InMemoryExecutionLogRepository::default()),
+            copies: Arc::new(InMemoryDocumentCopies::default()),
         },
         Arc::new(StdFileSystem),
         Arc::new(FakeConverter::default()),

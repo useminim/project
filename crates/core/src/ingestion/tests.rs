@@ -12,8 +12,8 @@ use crate::execution::{ActionRecord, FileOperation, Fingerprint};
 use crate::ports::{FileMetadata, StdFileSystem};
 use crate::service::{WorkflowDraft, WorkflowService};
 use crate::testing::memory::{
-    InMemoryDocumentRepository, InMemoryExecutionLogRepository, InMemoryWaitingZoneRepository,
-    InMemoryWorkflowRepository,
+    InMemoryDocumentCopies, InMemoryDocumentRepository, InMemoryExecutionLogRepository,
+    InMemoryWaitingZoneRepository, InMemoryWorkflowRepository,
 };
 use crate::testing::{FakeConverter, FixedClock, SequentialIds, samples};
 
@@ -23,6 +23,7 @@ struct Fixture {
     documents: Arc<InMemoryDocumentRepository>,
     waiting_zone: Arc<InMemoryWaitingZoneRepository>,
     logs: Arc<InMemoryExecutionLogRepository>,
+    copies: Arc<InMemoryDocumentCopies>,
     dir: tempfile::TempDir,
 }
 
@@ -38,12 +39,14 @@ fn fixture_with(fs: Arc<dyn FileSystem>) -> Fixture {
     let documents = Arc::new(InMemoryDocumentRepository::default());
     let waiting_zone = Arc::new(InMemoryWaitingZoneRepository::default());
     let logs = Arc::new(InMemoryExecutionLogRepository::default());
+    let copies = Arc::new(InMemoryDocumentCopies::default());
     let ingestion = IngestionService::new(
         IngestionStores {
             documents: documents.clone(),
             waiting_zone: waiting_zone.clone(),
             workflows: workflow_repository,
             logs: logs.clone(),
+            copies: copies.clone(),
         },
         fs,
         Arc::new(FakeConverter::default()),
@@ -57,6 +60,7 @@ fn fixture_with(fs: Arc<dyn FileSystem>) -> Fixture {
         documents,
         waiting_zone,
         logs,
+        copies,
         dir: tempfile::tempdir().unwrap(),
     }
 }
@@ -458,4 +462,66 @@ fn ignores_a_document_without_touching_the_file() {
         f.ingestion.ignore(id),
         Err(IngestionError::NotProcessable(DocumentStatus::Ignored))
     ));
+}
+
+#[test]
+fn keeps_an_encrypted_copy_while_the_document_waits() {
+    let f = fixture();
+    let file = write(f.dir.path(), "courrier.pdf", "contenu");
+    let id = accepted(f.ingestion.receive(&file, DocumentOrigin::Manual).unwrap());
+
+    f.ingestion.process(id).unwrap();
+    // La copie survit à la disparition de l'original.
+    fs::remove_file(&file).unwrap();
+    assert_eq!(f.copies.read(id).unwrap(), b"contenu");
+
+    f.ingestion.ignore(id).unwrap();
+    assert_eq!(
+        f.copies.stored().unwrap(),
+        [],
+        "la copie part avec l'entrée"
+    );
+}
+
+#[test]
+fn removes_the_copy_when_the_document_is_processed_again() {
+    let f = fixture();
+    let file = write(f.dir.path(), "courrier.pdf", "contenu");
+    let id = accepted(f.ingestion.receive(&file, DocumentOrigin::Manual).unwrap());
+    f.ingestion.process(id).unwrap();
+    assert_eq!(f.copies.stored().unwrap(), [id]);
+
+    f.ingestion.process(id).unwrap();
+
+    // Toujours sans correspondance : nouvelle entrée, nouvelle copie.
+    assert_eq!(f.copies.stored().unwrap(), [id]);
+    f.workflows
+        .create(invoices(&f.dir.path().join("Courriers"), true))
+        .unwrap();
+    let renamed = write(f.dir.path(), "facture-courrier.pdf", "autre contenu");
+    let other = accepted(
+        f.ingestion
+            .receive(&renamed, DocumentOrigin::Manual)
+            .unwrap(),
+    );
+    f.ingestion.process(other).unwrap();
+    assert_eq!(
+        f.copies.stored().unwrap(),
+        [id],
+        "un document traité n'a pas de copie"
+    );
+}
+
+#[test]
+fn purges_copies_left_without_a_waiting_entry() {
+    let f = fixture();
+    let file = write(f.dir.path(), "courrier.pdf", "contenu");
+    let waiting = accepted(f.ingestion.receive(&file, DocumentOrigin::Manual).unwrap());
+    f.ingestion.process(waiting).unwrap();
+    let orphan = samples::document_id(999);
+    f.copies.store(orphan, &file).unwrap();
+
+    assert_eq!(f.ingestion.purge_orphan_copies().unwrap(), 1);
+
+    assert_eq!(f.copies.stored().unwrap(), [waiting]);
 }

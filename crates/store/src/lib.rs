@@ -5,6 +5,7 @@
 //! contrat. Les appels sont bloquants : l'application les exécute hors du fil
 //! de l'interface.
 
+mod copies;
 mod database;
 mod dates;
 mod documents;
@@ -14,6 +15,7 @@ mod key;
 mod waiting_zone;
 mod workflows;
 
+pub use copies::EncryptedCopies;
 pub use database::{
     Database, OpenError, QuarantineReason, Quarantined, open_or_recover, quarantine,
 };

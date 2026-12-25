@@ -10,8 +10,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use minim_core::ports::{
-    DocumentRepository as _, ExecutionLogRepository as _, WaitingZoneRepository as _,
-    WorkflowRepository as _,
+    DocumentCopies as _, DocumentRepository as _, ExecutionLogRepository as _,
+    WaitingZoneRepository as _, WorkflowRepository as _,
 };
 use minim_core::testing::{contracts, samples};
 use minim_store::{
@@ -97,6 +97,45 @@ fn keeps_documents_after_reopening() {
         Some(document)
     );
     assert_eq!(database.waiting_zone().list().unwrap(), [entry]);
+}
+
+#[test]
+fn reads_document_copies_only_with_the_database_key() {
+    let (dir, path) = temp_db();
+    let key = DatabaseKey::generate().unwrap();
+    let copies_dir = dir.path().join("waiting-copies");
+    let source = dir.path().join("courrier.pdf");
+    fs::write(&source, b"contenu du courrier").unwrap();
+    let id = samples::document_id(1);
+    Database::open(&path, &key)
+        .unwrap()
+        .document_copies(copies_dir.clone())
+        .store(id, &source)
+        .unwrap();
+
+    // Même clé après réouverture : la copie se relit.
+    let reopened = Database::open(&path, &key).unwrap();
+    assert_eq!(
+        reopened
+            .document_copies(copies_dir.clone())
+            .read(id)
+            .unwrap(),
+        b"contenu du courrier"
+    );
+    // Autre base, autre clé : la copie reste illisible.
+    let other = Database::open(
+        &dir.path().join("autre.db"),
+        &DatabaseKey::generate().unwrap(),
+    )
+    .unwrap();
+    assert_eq!(
+        other
+            .document_copies(copies_dir)
+            .read(id)
+            .unwrap_err()
+            .kind(),
+        std::io::ErrorKind::InvalidData
+    );
 }
 
 #[test]
