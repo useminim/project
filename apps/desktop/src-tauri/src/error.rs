@@ -9,7 +9,7 @@ use std::fmt;
 use std::io;
 
 use minim_core::ports::AuthError;
-use minim_core::{TrialError, ValidationError, WorkflowServiceError};
+use minim_core::{IngestionError, TrialError, ValidationError, WorkflowServiceError};
 use serde::Serialize;
 
 /// Catégorie stable d'une erreur, sérialisée en `snake_case`.
@@ -183,6 +183,21 @@ impl From<WorkflowServiceError> for CommandError {
             WorkflowServiceError::Invalid(issues) => issues.into(),
             // Les erreurs du stockage ne contiennent que des identifiants.
             WorkflowServiceError::Store(error) => Self::internal(&error),
+        }
+    }
+}
+
+impl From<IngestionError> for CommandError {
+    fn from(error: IngestionError) -> Self {
+        match error {
+            IngestionError::UnknownDocument | IngestionError::UnknownWorkflow => {
+                Self::new(ErrorCode::NotFound)
+            }
+            // Déjà traité, ou en cours : il faut relire la liste.
+            IngestionError::NotProcessable(_) => Self::new(ErrorCode::Conflict),
+            IngestionError::File(error) => error.into(),
+            IngestionError::NotAFile => Self::new(ErrorCode::ValidationFailed),
+            IngestionError::Store(error) => Self::internal(&error),
         }
     }
 }

@@ -11,6 +11,7 @@ pub mod storage;
 #[cfg(test)]
 mod testing;
 pub mod trials;
+pub mod waiting_zone;
 pub mod workflows;
 
 use tauri::Runtime;
@@ -36,6 +37,11 @@ pub fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'stat
         trials::run_workflow_on_file,
         ingestion::ingest_paths,
         ingestion::cancel_ingestion,
+        waiting_zone::list_waiting_documents,
+        waiting_zone::apply_workflow_to_document,
+        waiting_zone::process_document_again,
+        waiting_zone::remove_from_waiting_zone,
+        waiting_zone::preview_waiting_document,
         account::account_status,
         account::sign_in,
         account::sign_up,

@@ -3,5 +3,34 @@
   "empty": {
     "title": "No documents waiting",
     "description": "Documents that no workflow recognizes with certainty will appear here."
-  }
+  },
+  "intro": "These documents await your decision. Your files are never deleted.",
+  "receivedOn": "Received on {{date}}",
+  "reason": {
+    "no_match": "No workflow recognizes this document.",
+    "uncertain": "Several workflows could apply: {{names}}.",
+    "action_failed": "The “{{action}}” action of “{{workflow}}” failed: {{cause}}",
+    "action_failed_generic": "An action of “{{workflow}}” failed.",
+    "already_processed": "Already processed on {{date}} by “{{workflow}}”.",
+    "already_processed_generic": "This document was already processed.",
+    "changed_during_processing": "The file changed while it was being processed."
+  },
+  "unknownWorkflow": "deleted workflow",
+  "fileMissing": "The file is no longer where it was. minim keeps an encrypted copy.",
+  "chooseWorkflow": "Workflow to apply",
+  "apply": "Apply",
+  "applyNamed": "Apply “{{name}}”",
+  "processAgain": "Process again",
+  "processAnyway": "Process anyway",
+  "createWorkflow": "Create a workflow from this document",
+  "remove": "Remove from the list",
+  "previewAlt": "Preview of {{name}}",
+  "noPreview": "No preview",
+  "outcome": {
+    "processed": "Document sorted.",
+    "waiting": "The document still awaits a decision.",
+    "missing": "The file cannot be found.",
+    "removed": "Document removed from the list. The file was not touched."
+  },
+  "actionFailed": "The action could not be done."
 }

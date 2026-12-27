@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { EmptyState } from "../components/EmptyState";
 import { SettingsScreen } from "../settings/SettingsScreen";
 import type { Section } from "../state/ui";
+import { WaitingZoneScreen } from "../waitingZone/WaitingZoneScreen";
 import { WorkflowsScreen } from "../workflows/WorkflowsScreen";
 
 /** Contenu d'une section. Les écrans réels remplacent peu à peu ces états vides. */
@@ -10,6 +11,9 @@ export function SectionView({ section }: { section: Section }) {
 
   if (section === "workflows") {
     return <WorkflowsScreen />;
+  }
+  if (section === "waitingZone") {
+    return <WaitingZoneScreen />;
   }
   if (section === "settings") {
     return <SettingsScreen />;
