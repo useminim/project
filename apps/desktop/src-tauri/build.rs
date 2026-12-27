@@ -25,6 +25,8 @@ const COMMANDS: &[&str] = &[
     "reorder_workflows",
     "preview_workflow_on_file",
     "run_workflow_on_file",
+    "ingest_paths",
+    "cancel_ingestion",
     "account_status",
     "sign_in",
     "sign_up",

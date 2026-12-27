@@ -10,8 +10,8 @@ use crate::execution::ExecutionLog;
 use crate::fingerprint::Fingerprint;
 use crate::id::{DocumentId, RunId, WorkflowId};
 use crate::ports::{
-    DocumentRepository, ExecutionLogQuery, ExecutionLogRepository, PRIORITY_STEP, StoreError,
-    WaitingZoneRepository, WorkflowRepository,
+    DocumentCopies, DocumentRepository, ExecutionLogQuery, ExecutionLogRepository, PRIORITY_STEP,
+    StoreError, WaitingZoneRepository, WorkflowRepository,
 };
 use crate::waiting_zone::WaitingEntry;
 use crate::workflow::Workflow;
@@ -252,6 +252,35 @@ impl WaitingZoneRepository for InMemoryWaitingZoneRepository {
 
     fn remove(&self, document_id: DocumentId) -> Result<bool, StoreError> {
         Ok(lock(&self.entries).remove(&document_id).is_some())
+    }
+}
+
+/// [`DocumentCopies`] en mémoire (contenu en clair : réservé aux tests).
+#[derive(Debug, Default)]
+pub struct InMemoryDocumentCopies {
+    copies: Mutex<BTreeMap<DocumentId, Vec<u8>>>,
+}
+
+impl DocumentCopies for InMemoryDocumentCopies {
+    fn store(&self, id: DocumentId, source: &std::path::Path) -> std::io::Result<()> {
+        let content = std::fs::read(source)?;
+        lock(&self.copies).insert(id, content);
+        Ok(())
+    }
+
+    fn read(&self, id: DocumentId) -> std::io::Result<Vec<u8>> {
+        lock(&self.copies)
+            .get(&id)
+            .cloned()
+            .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::NotFound))
+    }
+
+    fn remove(&self, id: DocumentId) -> std::io::Result<bool> {
+        Ok(lock(&self.copies).remove(&id).is_some())
+    }
+
+    fn stored(&self) -> std::io::Result<Vec<DocumentId>> {
+        Ok(lock(&self.copies).keys().copied().collect())
     }
 }
 

@@ -6,6 +6,7 @@
 
 pub mod auth;
 pub mod convert;
+pub mod copies;
 pub mod filesystem;
 pub mod ocr;
 pub mod printer;
@@ -18,6 +19,7 @@ pub use auth::{
     AuthError, AuthProvider, AuthUser, Session, SessionStore, SessionStoreError, SignUpOutcome,
 };
 pub use convert::{ConvertError, DocumentConverter, ImageFormat, RenderOptions};
+pub use copies::DocumentCopies;
 pub use filesystem::{DryRunFileSystem, FileMetadata, FileSystem, StdFileSystem};
 pub use ocr::{Language, OcrEngine, OcrError, PageImage};
 pub use printer::{CapturedJob, JobSink, PrintCapture, PrinterError};

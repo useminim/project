@@ -11,6 +11,7 @@ use rusqlite::{Connection, ErrorCode};
 use rusqlite_migration::{M, Migrations, SchemaVersion};
 use thiserror::Error;
 
+use crate::copies::{CopyKey, EncryptedCopies};
 use crate::documents::SqliteDocumentRepository;
 use crate::executions::SqliteExecutionLogRepository;
 use crate::key::{DatabaseKey, KeyError, KeyProvider};
@@ -64,6 +65,7 @@ fn sqlite_error(error: rusqlite::Error) -> OpenError {
 #[derive(Debug, Clone)]
 pub struct Database {
     connection: Arc<Mutex<Connection>>,
+    copy_key: Arc<CopyKey>,
 }
 
 impl Database {
@@ -87,6 +89,7 @@ impl Database {
         migrate(&mut connection, path, &Migrations::from_slice(MIGRATIONS))?;
         Ok(Self {
             connection: Arc::new(Mutex::new(connection)),
+            copy_key: Arc::new(derive_copy_key(key)?),
         })
     }
 
@@ -114,6 +117,13 @@ impl Database {
         SqliteWaitingZoneRepository::new(self.clone())
     }
 
+    /// Copies chiffrées des documents en zone d'attente (D-40), dans le
+    /// dossier `dir`, avec une clé dérivée de celle de la base.
+    #[must_use]
+    pub fn document_copies(&self, dir: PathBuf) -> EncryptedCopies {
+        EncryptedCopies::new(dir, &self.copy_key)
+    }
+
     /// Verrouille la connexion. Un panic pendant une transaction l'annule ;
     /// la connexion reste utilisable.
     pub(crate) fn lock(&self) -> MutexGuard<'_, Connection> {
@@ -121,6 +131,16 @@ impl Database {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
     }
+}
+
+/// Clé des copies chiffrées : HKDF-SHA256 de la clé de la base, avec un
+/// contexte propre aux copies (D-40).
+fn derive_copy_key(key: &DatabaseKey) -> Result<CopyKey, OpenError> {
+    let mut derived = CopyKey::new([0_u8; 32]);
+    hkdf::Hkdf::<sha2::Sha256>::new(Some(b"minim"), key.as_bytes())
+        .expand(b"minim/waiting-copies/v1", derived.as_mut())
+        .map_err(|error| OpenError::Key(KeyError::Unavailable(Box::new(error))))?;
+    Ok(derived)
 }
 
 /// Clé, contrôle de lecture et d'intégrité, puis réglages.

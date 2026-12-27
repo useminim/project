@@ -25,6 +25,16 @@ pub enum WaitingReason {
         /// Exécution en échec, détaillée dans le journal.
         run_id: RunId,
     },
+    /// Le même contenu a déjà été traité (D-39) : minim ne le traite pas une
+    /// deuxième fois sans l'accord de l'utilisateur.
+    AlreadyProcessed {
+        /// Premier document reçu avec ce contenu ; son journal dit quand et
+        /// par quel workflow il a été traité.
+        original_id: DocumentId,
+    },
+    /// Le fichier a encore changé pendant son traitement, après un nouvel
+    /// essai (D-39).
+    ChangedDuringProcessing,
 }
 
 /// Document en zone d'attente.
@@ -67,7 +77,9 @@ mod tests {
                 "type": "action_failed",
                 "workflow_id": "wf_01J8ZK3V9Q4X7M2N5P6R8T0W1Y",
                 "run_id": "run_01J8ZK3V9Q4X7M2N5P6R8T0W1Y"
-            }
+            },
+            { "type": "already_processed", "original_id": "doc_01J8ZK3V9Q4X7M2N5P6R8T0W1Y" },
+            { "type": "changed_during_processing" }
         ]);
         let parsed: Vec<WaitingReason> = serde_json::from_value(reasons.clone()).unwrap();
 
