@@ -9,6 +9,7 @@ export {
   signUp,
 } from "./account";
 export { pickFile, pickFolder } from "./dialog";
+export { type FileDropHandlers, onFileDrop } from "./drop";
 export {
   cancelIngestion,
   INGESTION_FINISHED,

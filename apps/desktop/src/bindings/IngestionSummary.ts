@@ -47,4 +47,8 @@ cancelled: number,
 /**
  * Fichiers en erreur inattendue.
  */
-failed: number, };
+failed: number, 
+/**
+ * Fichiers des dossiers déposés au-delà de la limite du lot, non traités.
+ */
+over_limit: number, };

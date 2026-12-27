@@ -119,6 +119,8 @@ pub struct IngestionSummary {
     pub cancelled: usize,
     /// Fichiers en erreur inattendue.
     pub failed: usize,
+    /// Fichiers des dossiers déposés au-delà de la limite du lot, non traités.
+    pub over_limit: usize,
 }
 
 impl IngestionSummary {
@@ -159,7 +161,8 @@ pub type Emit = Arc<dyn Fn(IngestionEvent) + Send + Sync>;
 /// Contenu d'un lot.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Work {
-    /// Fichiers déposés par l'utilisateur.
+    /// Fichiers et dossiers déposés par l'utilisateur ; les dossiers sont
+    /// parcourus en profondeur.
     Files(Vec<PathBuf>),
     /// Documents déjà reçus, à traiter (reprise au démarrage).
     Documents(Vec<DocumentId>),
@@ -297,8 +300,13 @@ pub fn run_batch(
     };
 
     let received: Vec<Received> = match work {
-        Work::Files(paths) => {
+        Work::Files(dropped) => {
+            let walk::Expanded {
+                files: paths,
+                over_limit,
+            } = walk::expand(&dropped, limits.max_files);
             summary.total = paths.len();
+            summary.over_limit = over_limit;
             let mut received = Vec::new();
             for path in paths {
                 let name = file_name(&path);
@@ -385,3 +393,4 @@ fn file_name(path: &Path) -> String {
 
 #[cfg(test)]
 mod tests;
+mod walk;

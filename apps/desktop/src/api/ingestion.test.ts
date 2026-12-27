@@ -28,6 +28,7 @@ const summary: IngestionSummary = {
   missing: 0,
   cancelled: 0,
   failed: 0,
+  over_limit: 0,
 };
 
 describe("ingestion commands", () => {
