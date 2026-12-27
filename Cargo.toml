@@ -43,7 +43,7 @@ walkdir = "2"
 apple-native-keyring-store = { version = "1", features = ["keychain"] }
 keyring-core = "1"
 windows-native-keyring-store = "1"
-zbus-secret-service-keyring-store = { version = "1", features = ["crypto-rust"] }
+zbus-secret-service-keyring-store = { version = "2", features = ["crypto-rust"] }
 
 # Lecture des PDF (D-34) : les binaires PDFium sont fournis par
 # scripts/fetch-pdfium.mjs.
