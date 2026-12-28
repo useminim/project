@@ -12,5 +12,6 @@
   "offline": "Cannot reach the server: check your internet connection.",
   "session_expired": "Your session has expired: sign in again.",
   "accounts_unavailable": "Accounts are not available in this version of minim.",
-  "internal": "An unexpected error occurred."
+  "internal": "An unexpected error occurred.",
+  "undo_refused": "Cannot undo: the files have changed since. Nothing was undone."
 }

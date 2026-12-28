@@ -54,6 +54,14 @@ fn document_repository_passes_the_contract() {
 }
 
 #[test]
+fn settings_repository_passes_the_contract() {
+    let (_dir, path) = temp_db();
+    let database = Database::open(&path, &DatabaseKey::generate().unwrap()).unwrap();
+
+    contracts::settings_repository_contract(&database.settings());
+}
+
+#[test]
 fn waiting_zone_repository_passes_the_contract() {
     let (_dir, path) = temp_db();
     let database = Database::open(&path, &DatabaseKey::generate().unwrap()).unwrap();

@@ -33,5 +33,14 @@
     "deleteConfirmTitle": "Delete your account for good?",
     "deleteConfirmDescription": "This cannot be undone. The workflows on this computer remain available without an account.",
     "deleteConfirm": "Delete"
+  },
+  "history": {
+    "title": "History",
+    "intro": "minim keeps the details of its executions for this long, then erases them on startup.",
+    "days": "Retention, in days",
+    "daysHint": "From 1 to 3,650 days (90 by default).",
+    "save": "Save",
+    "saved": "Retention saved.",
+    "invalid": "Enter a number of days between 1 and 3,650."
   }
 }

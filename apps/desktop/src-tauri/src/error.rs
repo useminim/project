@@ -9,7 +9,10 @@ use std::fmt;
 use std::io;
 
 use minim_core::ports::AuthError;
-use minim_core::{IngestionError, TrialError, ValidationError, WorkflowServiceError};
+use minim_core::{
+    IngestionError, RetentionError, TrialError, UndoError, UndoRefusal, ValidationError,
+    WorkflowServiceError,
+};
 use serde::Serialize;
 
 /// Catégorie stable d'une erreur, sérialisée en `snake_case`.
@@ -44,6 +47,9 @@ pub enum ErrorCode {
     AccountsUnavailable,
     /// Une lecture ou une écriture sur le disque a échoué.
     Io,
+    /// Annulation refusée : les fichiers ont changé depuis (raison dans les
+    /// détails) ; rien n'a été défait.
+    UndoRefused,
     /// Erreur inattendue ; le détail n'est que dans les logs.
     Internal,
 }
@@ -66,6 +72,7 @@ impl ErrorCode {
             Self::SessionExpired => "errors.session_expired",
             Self::AccountsUnavailable => "errors.accounts_unavailable",
             Self::Io => "errors.io",
+            Self::UndoRefused => "errors.undo_refused",
             Self::Internal => "errors.internal",
         }
     }
@@ -114,6 +121,11 @@ pub enum ErrorDetails {
     Io {
         /// Nature de l'erreur.
         io_kind: IoErrorKind,
+    },
+    /// Raison d'une annulation refusée.
+    Undo {
+        /// Raison.
+        reason: UndoRefusal,
     },
 }
 
@@ -198,6 +210,28 @@ impl From<IngestionError> for CommandError {
             IngestionError::File(error) => error.into(),
             IngestionError::NotAFile => Self::new(ErrorCode::ValidationFailed),
             IngestionError::Store(error) => Self::internal(&error),
+        }
+    }
+}
+
+impl From<UndoError> for CommandError {
+    fn from(error: UndoError) -> Self {
+        match error {
+            UndoError::UnknownRun => Self::new(ErrorCode::NotFound),
+            UndoError::Refused(reason) => {
+                Self::new(ErrorCode::UndoRefused).with_details(ErrorDetails::Undo { reason })
+            }
+            UndoError::File(error) => error.into(),
+            UndoError::Store(error) => Self::internal(&error),
+        }
+    }
+}
+
+impl From<RetentionError> for CommandError {
+    fn from(error: RetentionError) -> Self {
+        match error {
+            RetentionError::OutOfRange => Self::new(ErrorCode::ValidationFailed),
+            RetentionError::Store(error) => Self::internal(&error),
         }
     }
 }

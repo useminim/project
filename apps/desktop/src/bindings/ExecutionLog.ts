@@ -40,4 +40,8 @@ error: string | null,
 /**
  * Début de l'exécution.
  */
-started_at: string, };
+started_at: string, 
+/**
+ * Annulation de l'exécution depuis l'historique, si elle a été annulée.
+ */
+undone_at?: string, };

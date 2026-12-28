@@ -6,12 +6,12 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use chrono::{DateTime, Utc};
 
 use crate::document::{Document, DocumentStatus};
-use crate::execution::ExecutionLog;
+use crate::execution::{ExecutionLog, ExecutionStatus};
 use crate::fingerprint::Fingerprint;
 use crate::id::{DocumentId, RunId, WorkflowId};
 use crate::ports::{
     DocumentCopies, DocumentRepository, ExecutionLogQuery, ExecutionLogRepository, PRIORITY_STEP,
-    StoreError, WaitingZoneRepository, WorkflowRepository,
+    SettingsRepository, StoreError, WaitingZoneRepository, WorkflowRepository,
 };
 use crate::waiting_zone::WaitingEntry;
 use crate::workflow::Workflow;
@@ -141,6 +141,23 @@ impl ExecutionLogRepository for InMemoryExecutionLogRepository {
         Ok(())
     }
 
+    fn get(&self, id: RunId) -> Result<Option<ExecutionLog>, StoreError> {
+        Ok(lock(&self.logs).get(&id).cloned())
+    }
+
+    fn mark_undone(&self, id: RunId, at: DateTime<Utc>) -> Result<bool, StoreError> {
+        let mut logs = lock(&self.logs);
+        let Some(log) = logs.get_mut(&id) else {
+            return Ok(false);
+        };
+        if log.status != ExecutionStatus::Success {
+            return Ok(false);
+        }
+        log.status = ExecutionStatus::Undone;
+        log.undone_at = Some(at);
+        Ok(true)
+    }
+
     fn recent(&self, limit: usize) -> Result<Vec<ExecutionLog>, StoreError> {
         let mut logs = self.newest_first();
         logs.truncate(limit);
@@ -255,6 +272,23 @@ impl WaitingZoneRepository for InMemoryWaitingZoneRepository {
     }
 }
 
+/// [`SettingsRepository`] en mémoire.
+#[derive(Debug, Default)]
+pub struct InMemorySettingsRepository {
+    values: Mutex<BTreeMap<String, String>>,
+}
+
+impl SettingsRepository for InMemorySettingsRepository {
+    fn get(&self, key: &str) -> Result<Option<String>, StoreError> {
+        Ok(lock(&self.values).get(key).cloned())
+    }
+
+    fn set(&self, key: &str, value: &str) -> Result<(), StoreError> {
+        lock(&self.values).insert(key.to_owned(), value.to_owned());
+        Ok(())
+    }
+}
+
 /// [`DocumentCopies`] en mémoire (contenu en clair : réservé aux tests).
 #[derive(Debug, Default)]
 pub struct InMemoryDocumentCopies {
@@ -302,6 +336,11 @@ mod tests {
     #[test]
     fn document_repository_passes_the_contract() {
         contracts::document_repository_contract(&InMemoryDocumentRepository::default());
+    }
+
+    #[test]
+    fn settings_repository_passes_the_contract() {
+        contracts::settings_repository_contract(&InMemorySettingsRepository::default());
     }
 
     #[test]

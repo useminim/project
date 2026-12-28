@@ -1,7 +1,8 @@
 import { useTranslation } from "react-i18next";
 import { AccountPanel } from "./AccountPanel";
+import { RetentionPanel } from "./RetentionPanel";
 
-/** Section « Paramètres » : pour l'instant, le compte. */
+/** Section « Paramètres » : le compte et la conservation de l'historique. */
 export function SettingsScreen() {
   const { t } = useTranslation();
 
@@ -11,6 +12,7 @@ export function SettingsScreen() {
         {t("settings.title")}
       </h1>
       <AccountPanel />
+      <RetentionPanel />
     </section>
   );
 }

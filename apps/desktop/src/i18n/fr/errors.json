@@ -12,5 +12,6 @@
   "offline": "Impossible de joindre le serveur : vérifiez votre connexion à internet.",
   "session_expired": "Votre session a expiré : reconnectez-vous.",
   "accounts_unavailable": "Les comptes ne sont pas disponibles dans cette version de minim.",
-  "internal": "Une erreur inattendue est survenue."
+  "internal": "Une erreur inattendue est survenue.",
+  "undo_refused": "Annulation impossible : les fichiers ont changé depuis. Rien n'a été défait."
 }

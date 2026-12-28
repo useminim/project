@@ -23,6 +23,7 @@ const errorCodes = {
   session_expired: true,
   accounts_unavailable: true,
   io: true,
+  undo_refused: true,
   internal: true,
 } satisfies Record<ErrorCode, true>;
 

@@ -2,8 +2,8 @@
 
 use chrono::{DateTime, Utc};
 use minim_core::ports::{ExecutionLogQuery, ExecutionLogRepository, StoreError};
-use minim_core::{DocumentId, ExecutionLog, ExecutionStatus};
-use rusqlite::{ErrorCode, ToSql, params};
+use minim_core::{DocumentId, ExecutionLog, ExecutionStatus, RunId};
+use rusqlite::{ErrorCode, OptionalExtension as _, ToSql, params};
 
 use crate::database::Database;
 use crate::dates::nanos;
@@ -38,6 +38,7 @@ const fn status_name(status: ExecutionStatus) -> &'static str {
         ExecutionStatus::Success => "success",
         ExecutionStatus::Failed => "failed",
         ExecutionStatus::SentToWaitingZone => "sent_to_waiting_zone",
+        ExecutionStatus::Undone => "undone",
     }
 }
 
@@ -70,6 +71,45 @@ impl ExecutionLogRepository for SqliteExecutionLogRepository {
             }
             Err(error) => Err(unavailable(error)),
         }
+    }
+
+    fn get(&self, id: RunId) -> Result<Option<ExecutionLog>, StoreError> {
+        let mut found = self.query(
+            "SELECT body FROM execution_logs WHERE id = ?1",
+            &[&id.to_string()],
+        )?;
+        Ok(found.pop())
+    }
+
+    fn mark_undone(&self, id: RunId, at: DateTime<Utc>) -> Result<bool, StoreError> {
+        let mut connection = self.database.lock();
+        let transaction = connection.transaction().map_err(unavailable)?;
+        let body: Option<String> = transaction
+            .query_row(
+                "SELECT body FROM execution_logs WHERE id = ?1",
+                [id.to_string()],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(unavailable)?;
+        let Some(body) = body else {
+            return Ok(false);
+        };
+        let mut log: ExecutionLog = serde_json::from_str(&body).map_err(corrupted)?;
+        if log.status != ExecutionStatus::Success {
+            return Ok(false);
+        }
+        log.status = ExecutionStatus::Undone;
+        log.undone_at = Some(at);
+        let body = serde_json::to_string(&log).map_err(corrupted)?;
+        transaction
+            .execute(
+                "UPDATE execution_logs SET status = ?2, body = ?3 WHERE id = ?1",
+                params![id.to_string(), status_name(log.status), body],
+            )
+            .map_err(unavailable)?;
+        transaction.commit().map_err(unavailable)?;
+        Ok(true)
     }
 
     fn recent(&self, limit: usize) -> Result<Vec<ExecutionLog>, StoreError> {
@@ -126,6 +166,7 @@ mod tests {
             ExecutionStatus::Success,
             ExecutionStatus::Failed,
             ExecutionStatus::SentToWaitingZone,
+            ExecutionStatus::Undone,
         ] {
             assert_eq!(
                 serde_json::to_value(status).unwrap(),

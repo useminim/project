@@ -6,6 +6,7 @@
 //! déclarée dans `build.rs` et autorisée dans `capabilities/default.json`.
 
 pub mod account;
+pub mod history;
 pub mod ingestion;
 pub mod storage;
 #[cfg(test)]
@@ -42,6 +43,10 @@ pub fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'stat
         waiting_zone::process_document_again,
         waiting_zone::remove_from_waiting_zone,
         waiting_zone::preview_waiting_document,
+        history::list_executions,
+        history::undo_execution,
+        history::get_history_retention,
+        history::set_history_retention,
         account::account_status,
         account::sign_in,
         account::sign_up,
