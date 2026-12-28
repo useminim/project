@@ -3,5 +3,34 @@
   "empty": {
     "title": "Aucun document en attente",
     "description": "Les documents qu'aucun workflow ne reconnaît avec certitude apparaîtront ici."
-  }
+  },
+  "intro": "Ces documents attendent votre décision. Vos fichiers ne sont jamais supprimés.",
+  "receivedOn": "Reçu le {{date}}",
+  "reason": {
+    "no_match": "Aucun workflow ne reconnaît ce document.",
+    "uncertain": "Plusieurs workflows pourraient convenir : {{names}}.",
+    "action_failed": "L'action « {{action}} » de « {{workflow}} » a échoué : {{cause}}",
+    "action_failed_generic": "Une action de « {{workflow}} » a échoué.",
+    "already_processed": "Déjà traité le {{date}} par « {{workflow}} ».",
+    "already_processed_generic": "Ce document a déjà été traité.",
+    "changed_during_processing": "Le fichier a changé pendant son traitement."
+  },
+  "unknownWorkflow": "workflow supprimé",
+  "fileMissing": "Le fichier n'est plus à son emplacement. minim en garde une copie chiffrée.",
+  "chooseWorkflow": "Workflow à appliquer",
+  "apply": "Appliquer",
+  "applyNamed": "Appliquer « {{name}} »",
+  "processAgain": "Traiter de nouveau",
+  "processAnyway": "Traiter quand même",
+  "createWorkflow": "Créer un workflow à partir de ce document",
+  "remove": "Retirer de la liste",
+  "previewAlt": "Aperçu de {{name}}",
+  "noPreview": "Pas d'aperçu",
+  "outcome": {
+    "processed": "Document rangé.",
+    "waiting": "Le document attend toujours une décision.",
+    "missing": "Le fichier est introuvable.",
+    "removed": "Document retiré de la liste. Le fichier n'a pas été touché."
+  },
+  "actionFailed": "L'action n'a pas pu être faite."
 }

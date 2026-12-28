@@ -525,3 +525,155 @@ fn purges_copies_left_without_a_waiting_entry() {
 
     assert_eq!(f.copies.stored().unwrap(), [waiting]);
 }
+
+#[test]
+fn explains_why_each_document_waits() {
+    let f = fixture();
+    let archive = f.dir.path().join("Comptabilité");
+    let invoices_workflow = f.workflows.create(invoices(&archive, true)).unwrap();
+    // Aucune correspondance.
+    let letter = write(f.dir.path(), "courrier.pdf", "courrier");
+    let letter = accepted(
+        f.ingestion
+            .receive(&letter, DocumentOrigin::Manual)
+            .unwrap(),
+    );
+    f.ingestion.process(letter).unwrap();
+    // Déjà traité.
+    let first = write(f.dir.path(), "facture.pdf", "facture");
+    let first = accepted(f.ingestion.receive(&first, DocumentOrigin::Manual).unwrap());
+    f.ingestion.process(first).unwrap();
+    let again = write(f.dir.path(), "facture (2).pdf", "facture");
+    f.ingestion.receive(&again, DocumentOrigin::Manual).unwrap();
+
+    let items = f.ingestion.waiting().unwrap();
+
+    assert_eq!(items.len(), 2);
+    assert_eq!(items[0].document.id, letter);
+    assert_eq!(items[0].reason, WaitingReason::NoMatch);
+    assert!(items[0].file_present);
+    assert_eq!(items[0].failure, None);
+    assert_eq!(
+        items[1].original,
+        Some(OriginalProcessing {
+            workflow_id: invoices_workflow.id,
+            processed_at: samples::date(0),
+        })
+    );
+}
+
+#[test]
+fn explains_which_action_failed() {
+    let f = fixture();
+    f.workflows
+        .create(invoices(&f.dir.path().join("Absent"), false))
+        .unwrap();
+    let file = write(f.dir.path(), "facture.pdf", "contenu");
+    let id = accepted(f.ingestion.receive(&file, DocumentOrigin::Manual).unwrap());
+    f.ingestion.process(id).unwrap();
+
+    let items = f.ingestion.waiting().unwrap();
+
+    assert_eq!(
+        items[0].failure,
+        Some(WaitingFailure {
+            action: Some(crate::action::ActionKind::Move),
+            error: Some("destination_missing".to_owned()),
+        })
+    );
+}
+
+#[test]
+fn applies_the_workflow_chosen_by_the_user() {
+    let f = fixture();
+    let archive = f.dir.path().join("Comptabilité");
+    let workflow = f.workflows.create(invoices(&archive, true)).unwrap();
+    // Son nom ne contient pas « facture » : le déclencheur ne le reconnaît pas.
+    let file = write(f.dir.path(), "scan-0042.pdf", "contenu");
+    let id = accepted(f.ingestion.receive(&file, DocumentOrigin::Manual).unwrap());
+    f.ingestion.process(id).unwrap();
+
+    let outcome = f.ingestion.apply_workflow(id, workflow.id).unwrap();
+
+    assert!(
+        matches!(outcome, Processing::Processed { .. }),
+        "{outcome:?}"
+    );
+    assert!(archive.join("scan-0042.pdf").is_file());
+    assert_eq!(f.waiting_zone.list().unwrap(), []);
+    assert_eq!(f.copies.stored().unwrap(), []);
+    assert!(matches!(
+        f.ingestion.apply_workflow(id, workflow.id),
+        Err(IngestionError::NotProcessable(DocumentStatus::Processed))
+    ));
+}
+
+#[test]
+fn refuses_an_unknown_workflow_without_touching_the_document() {
+    let f = fixture();
+    let file = write(f.dir.path(), "courrier.pdf", "contenu");
+    let id = accepted(f.ingestion.receive(&file, DocumentOrigin::Manual).unwrap());
+    f.ingestion.process(id).unwrap();
+
+    assert!(matches!(
+        f.ingestion.apply_workflow(id, samples::workflow_id(999)),
+        Err(IngestionError::UnknownWorkflow)
+    ));
+    assert_eq!(f.waiting_zone.list().unwrap().len(), 1);
+}
+
+#[test]
+fn keeps_a_waiting_document_whose_file_is_gone() {
+    let f = fixture();
+    let workflow = f
+        .workflows
+        .create(invoices(&f.dir.path().join("Comptabilité"), true))
+        .unwrap();
+    let file = write(f.dir.path(), "courrier.pdf", "contenu");
+    let id = accepted(f.ingestion.receive(&file, DocumentOrigin::Manual).unwrap());
+    f.ingestion.process(id).unwrap();
+    fs::remove_file(&file).unwrap();
+
+    assert_eq!(
+        f.ingestion.apply_workflow(id, workflow.id).unwrap(),
+        Processing::Missing
+    );
+    assert_eq!(f.ingestion.process(id).unwrap(), Processing::Missing);
+
+    let items = f.ingestion.waiting().unwrap();
+    assert_eq!(items.len(), 1);
+    assert!(!items[0].file_present);
+    assert_eq!(f.copies.stored().unwrap(), [id], "la copie reste");
+}
+
+#[test]
+fn previews_the_first_page_from_the_encrypted_copy() {
+    let f = fixture();
+    let file = write(f.dir.path(), "courrier.pdf", "contenu");
+    let id = accepted(f.ingestion.receive(&file, DocumentOrigin::Manual).unwrap());
+    f.ingestion.process(id).unwrap();
+    fs::remove_file(&file).unwrap();
+
+    let preview = f.ingestion.preview(id).unwrap().unwrap();
+
+    assert_eq!(preview.mime, "image/png");
+    assert_eq!(
+        preview.data, b"image-1-60",
+        "seule la première page est rendue"
+    );
+}
+
+#[test]
+fn previews_an_image_as_is_and_nothing_for_other_formats() {
+    let f = fixture();
+    let image = write(f.dir.path(), "photo.jpg", "jpeg");
+    let image = accepted(f.ingestion.receive(&image, DocumentOrigin::Manual).unwrap());
+    let sheet = write(f.dir.path(), "tableau.xlsx", "xlsx");
+    let sheet = accepted(f.ingestion.receive(&sheet, DocumentOrigin::Manual).unwrap());
+
+    let preview = f.ingestion.preview(image).unwrap().unwrap();
+
+    assert_eq!(preview.mime, "image/jpeg");
+    assert_eq!(preview.data, b"jpeg", "lu dans le fichier, faute de copie");
+    assert_eq!(f.ingestion.preview(sheet).unwrap(), None);
+}

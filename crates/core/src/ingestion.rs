@@ -28,7 +28,7 @@ use std::sync::Arc;
 use crate::actions::{ExecutionRequest, FailureCode, Tools, run_chain};
 use crate::document::{Document, DocumentOrigin, DocumentStatus, DocumentSummary};
 use crate::execution::{ActionStatus, ExecutionLog, ExecutionStatus};
-use crate::id::{DocumentId, RunId};
+use crate::id::{DocumentId, RunId, WorkflowId};
 use crate::matching::{FileFacts, MatchDecision, decide};
 use crate::ports::{
     Clock, DocumentConverter, DocumentCopies, DocumentKind, DocumentRepository,
@@ -96,6 +96,9 @@ pub enum IngestionError {
     /// Aucun document ne porte cet identifiant.
     #[error("document inconnu")]
     UnknownDocument,
+    /// Aucun workflow ne porte cet identifiant.
+    #[error("workflow inconnu")]
+    UnknownWorkflow,
     /// Le document n'est pas dans un état qui permet de le traiter.
     #[error("document non traitable dans l'état {0:?}")]
     NotProcessable(DocumentStatus),
@@ -242,6 +245,32 @@ impl IngestionService {
     /// [`IngestionError::NotProcessable`] s'il est déjà en cours ou terminé,
     /// [`IngestionError::Store`] si le stockage échoue.
     pub fn process(&self, id: DocumentId) -> Result<Processing, IngestionError> {
+        self.run(id, None)
+    }
+
+    /// Applique le workflow `workflow_id`, choisi par l'utilisateur, au
+    /// document `id` en zone d'attente ou en échec, que son déclencheur le
+    /// reconnaisse ou non.
+    ///
+    /// # Erreurs
+    ///
+    /// [`IngestionError::UnknownWorkflow`] si le workflow n'existe pas, et les
+    /// erreurs de [`IngestionService::process`].
+    pub fn apply_workflow(
+        &self,
+        id: DocumentId,
+        workflow_id: WorkflowId,
+    ) -> Result<Processing, IngestionError> {
+        self.run(id, Some(workflow_id))
+    }
+
+    /// Traite le document : par correspondance (`chosen` absent) ou avec le
+    /// workflow choisi.
+    fn run(
+        &self,
+        id: DocumentId,
+        chosen: Option<WorkflowId>,
+    ) -> Result<Processing, IngestionError> {
         let mut document = self
             .documents
             .get(id)?
@@ -252,20 +281,33 @@ impl IngestionService {
         ) {
             return Err(IngestionError::NotProcessable(document.status));
         }
+        let workflows = self.workflows.list()?;
+        if let Some(chosen) = chosen
+            && !workflows.iter().any(|workflow| workflow.id == chosen)
+        {
+            return Err(IngestionError::UnknownWorkflow);
+        }
+        // Un document en attente dont le fichier a disparu y reste, avec sa
+        // copie chiffrée : l'utilisateur garde la main.
+        if document.status == DocumentStatus::Waiting && !self.fs.exists(&document.path) {
+            return Ok(Processing::Missing);
+        }
         self.leave_waiting_zone(id)?;
         self.set_status(&mut document, DocumentStatus::Processing)?;
 
-        let workflows = self.workflows.list()?;
         for attempt in 1..=ATTEMPTS {
             let Ok(file) = FileFacts::from_path(&document.path) else {
                 self.set_status(&mut document, DocumentStatus::Failed)?;
                 return Ok(Processing::Missing);
             };
-            let selected = match decide(&workflows, &file).decision {
-                MatchDecision::WaitingZone { reason } => {
-                    return self.send_to_waiting_zone(&mut document, reason);
-                }
-                MatchDecision::Execute { workflows: ids } => ids,
+            let selected = match chosen {
+                Some(chosen) => vec![chosen],
+                None => match decide(&workflows, &file).decision {
+                    MatchDecision::WaitingZone { reason } => {
+                        return self.send_to_waiting_zone(&mut document, reason);
+                    }
+                    MatchDecision::Execute { workflows: ids } => ids,
+                },
             };
             let chain: Vec<&Workflow> = selected
                 .iter()
@@ -488,3 +530,6 @@ fn final_location(logs: &[&ExecutionLog]) -> Option<PathBuf> {
 
 #[cfg(test)]
 mod tests;
+mod waiting;
+
+pub use waiting::{OriginalProcessing, Preview, WaitingFailure, WaitingItem};

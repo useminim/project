@@ -21,6 +21,7 @@ use tauri::{Emitter as _, Manager};
 use crate::commands::account::Account;
 use crate::commands::ingestion::Ingestion;
 use crate::commands::trials::Trials;
+use crate::commands::waiting_zone::WaitingZone;
 use crate::commands::workflows::Workflows;
 
 /// Construit et exécute l'application Tauri jusqu'à la fermeture de la dernière fenêtre.
@@ -94,8 +95,8 @@ pub fn run() -> tauri::Result<()> {
                     )
                 },
             );
-            let ingestion = storage.repositories.as_ref().and_then(|repositories| {
-                let service = IngestionService::new(
+            let ingestion_service = storage.repositories.as_ref().map(|repositories| {
+                IngestionService::new(
                     IngestionStores {
                         documents: Arc::clone(&repositories.documents),
                         waiting_zone: Arc::clone(&repositories.waiting_zone),
@@ -108,9 +109,11 @@ pub fn run() -> tauri::Result<()> {
                     clock.clone(),
                     ids.clone(),
                     Arc::clone(&local_date),
-                );
-                start_ingestion(app.handle(), service)
+                )
             });
+            let ingestion = ingestion_service
+                .clone()
+                .and_then(|service| start_ingestion(app.handle(), service));
             let accounts = account::provider();
             tracing::info!(configured = accounts.is_some(), "comptes");
             app.manage(Account(AccountService::new(
@@ -121,6 +124,7 @@ pub fn run() -> tauri::Result<()> {
             app.manage(Workflows(workflows));
             app.manage(Trials(trials));
             app.manage(Ingestion(ingestion));
+            app.manage(WaitingZone(ingestion_service));
             app.manage(storage);
             Ok(())
         })
@@ -141,6 +145,7 @@ fn start_ingestion(
                 handle.emit(ingestion::INGESTION_PROGRESS, progress)
             }
             ingestion::IngestionEvent::Finished(summary) => {
+                commands::waiting_zone::changed(&handle);
                 handle.emit(ingestion::INGESTION_FINISHED, summary)
             }
         };

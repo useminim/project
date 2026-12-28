@@ -36,7 +36,10 @@ pub use execution::{ActionRecord, ActionStatus, ExecutionLog, ExecutionStatus};
 pub use field::{FieldName, FieldNameError};
 pub use fingerprint::{Fingerprint, FingerprintError};
 pub use id::{DocumentId, IdError, OrganizationId, ProfileId, RunId, UserId, WorkflowId};
-pub use ingestion::{IngestionError, IngestionService, IngestionStores, Processing, Reception};
+pub use ingestion::{
+    IngestionError, IngestionService, IngestionStores, OriginalProcessing, Preview, Processing,
+    Reception, WaitingFailure, WaitingItem,
+};
 pub use profile::{DetectedField, DocumentProfile, FileInfo, TextSource};
 pub use redacted::{REDACTED, Redacted};
 pub use service::{LOCAL_OWNER, WorkflowDraft, WorkflowService, WorkflowServiceError};

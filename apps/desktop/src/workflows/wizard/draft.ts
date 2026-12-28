@@ -81,6 +81,28 @@ export function newDraft(): WorkflowDraft {
   };
 }
 
+/**
+ * Brouillon proposé à partir d'un document en attente : les documents dont le
+ * nom contient son premier mot (« Facture » pour `Facture_2026-03.pdf`), et
+ * qui ont son type de fichier. L'utilisateur choisit ensuite les actions.
+ */
+export function draftFromDocument(name: string): WorkflowDraft {
+  const dot = name.lastIndexOf(".");
+  const stem = dot > 0 ? name.slice(0, dot) : name;
+  const extension = dot > 0 ? name.slice(dot + 1).toLowerCase() : "";
+  const word = stem.split(/[^\p{L}]+/u).find((part) => part.length >= 3) ?? "";
+  const type = (Object.keys(fileTypes) as FileType[]).find((candidate) =>
+    (fileTypes[candidate] as readonly string[]).includes(extension),
+  );
+  const conditions: Condition[] = [
+    { type: "file_name_contains", value: word, case_sensitive: false },
+  ];
+  if (type) {
+    conditions.push({ type: "file_extension_is", values: [...fileTypes[type]] });
+  }
+  return { ...newDraft(), trigger: { match: "all", conditions, source: "manual" } };
+}
+
 export function draftOf(workflow: Workflow): WorkflowDraft {
   return {
     name: workflow.name,

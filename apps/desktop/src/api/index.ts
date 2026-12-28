@@ -21,6 +21,15 @@ export {
 export { ApiError, invokeCommand, isCommandError, toCommandError } from "./invoke";
 export { getStorageStatus } from "./storage";
 export {
+  applyWorkflowToDocument,
+  listWaitingDocuments,
+  onWaitingZoneChanged,
+  previewWaitingDocument,
+  processDocumentAgain,
+  removeFromWaitingZone,
+  WAITING_ZONE_CHANGED,
+} from "./waitingZone";
+export {
   createWorkflow,
   deleteWorkflow,
   getWorkflow,

@@ -328,6 +328,81 @@ p {
 
 /* Notifications */
 
+/* Zone d'attente */
+
+.waiting-list {
+  display: grid;
+  gap: var(--space-4);
+  margin: var(--space-6) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.waiting-item {
+  display: grid;
+  grid-template-columns: 7rem 1fr;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+}
+
+.waiting-item__preview {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.waiting-item__preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.waiting-item__no-preview {
+  padding: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  text-align: center;
+}
+
+.waiting-item__name {
+  margin: 0;
+  font-size: var(--font-size-base);
+  overflow-wrap: anywhere;
+}
+
+.waiting-item__meta {
+  margin: var(--space-1) 0 var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.waiting-item__reason {
+  margin: 0;
+}
+
+.waiting-item__warning {
+  margin: var(--space-2) 0 0;
+  color: var(--color-danger);
+}
+
+.waiting-item__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.waiting-item__apply {
+  display: inline-flex;
+  gap: var(--space-2);
+}
+
 /* Dépôt de fichiers */
 
 .drop-overlay {

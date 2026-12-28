@@ -75,6 +75,16 @@ pub enum FileOutcome {
     Failed,
 }
 
+impl From<Processing> for FileOutcome {
+    fn from(processing: Processing) -> Self {
+        match processing {
+            Processing::Processed { .. } => Self::Processed,
+            Processing::Waiting(reason) => Self::Waiting { reason },
+            Processing::Missing => Self::Missing,
+        }
+    }
+}
+
 /// Avancement d'un lot, après chaque fichier.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
@@ -341,9 +351,7 @@ pub fn run_batch(
             FileOutcome::Cancelled
         } else {
             match service.process(document.id) {
-                Ok(Processing::Processed { .. }) => FileOutcome::Processed,
-                Ok(Processing::Waiting(reason)) => FileOutcome::Waiting { reason },
-                Ok(Processing::Missing) => FileOutcome::Missing,
+                Ok(processing) => processing.into(),
                 Err(error) => {
                     tracing::warn!(%error, "traitement d'un document impossible");
                     FileOutcome::Failed
