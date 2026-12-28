@@ -14,11 +14,13 @@ use std::sync::Arc;
 
 use minim_core::ports::{StdFileSystem, SystemClock, UlidGenerator};
 use minim_core::{
-    AccountService, IngestionService, IngestionStores, TrialService, WorkflowService,
+    AccountService, HistoryService, IngestionService, IngestionStores, TrialService,
+    WorkflowService,
 };
 use tauri::{Emitter as _, Manager};
 
 use crate::commands::account::Account;
+use crate::commands::history::History;
 use crate::commands::ingestion::Ingestion;
 use crate::commands::trials::Trials;
 use crate::commands::waiting_zone::WaitingZone;
@@ -125,6 +127,25 @@ pub fn run() -> tauri::Result<()> {
             app.manage(Trials(trials));
             app.manage(Ingestion(ingestion));
             app.manage(WaitingZone(ingestion_service));
+            let history = storage.repositories.as_ref().map(|repositories| {
+                HistoryService::new(
+                    Arc::clone(&repositories.execution_logs),
+                    Arc::clone(&repositories.documents),
+                    Arc::clone(&repositories.settings),
+                    Arc::new(StdFileSystem),
+                    clock.clone(),
+                )
+            });
+            if let Some(history) = &history {
+                // Rétention du journal : les exécutions trop anciennes partent
+                // au démarrage.
+                match history.purge() {
+                    Ok(0) => {}
+                    Ok(removed) => tracing::info!(removed, "journal purgé"),
+                    Err(error) => tracing::warn!(%error, "purge du journal impossible"),
+                }
+            }
+            app.manage(History(history));
             app.manage(storage);
             Ok(())
         })

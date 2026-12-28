@@ -130,6 +130,7 @@ pub fn execution_log(
         }],
         error: None,
         started_at,
+        undone_at: None,
     }
 }
 

@@ -10,7 +10,7 @@ use thiserror::Error;
 use crate::document::{Document, DocumentStatus};
 use crate::execution::{ExecutionLog, ExecutionStatus};
 use crate::fingerprint::Fingerprint;
-use crate::id::{DocumentId, WorkflowId};
+use crate::id::{DocumentId, RunId, WorkflowId};
 use crate::waiting_zone::WaitingEntry;
 use crate::workflow::Workflow;
 
@@ -119,7 +119,9 @@ pub const PRIORITY_STEP: u32 = 10;
 
 /// Critères de recherche dans le journal des exécutions. Les résultats vont
 /// de la plus récente à la plus ancienne.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(default)]
 pub struct ExecutionLogQuery {
     /// Uniquement les exécutions de ce workflow.
     pub workflow_id: Option<WorkflowId>,
@@ -130,8 +132,10 @@ pub struct ExecutionLogQuery {
     /// Uniquement les exécutions commencées avant cette date (exclue).
     pub started_before: Option<DateTime<Utc>>,
     /// Nombre maximal de résultats.
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
     pub limit: usize,
     /// Nombre de résultats à sauter (pagination).
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
     pub offset: usize,
 }
 
@@ -150,13 +154,30 @@ impl Default for ExecutionLogQuery {
 
 /// Journal des exécutions.
 pub trait ExecutionLogRepository: Send + Sync {
-    /// Ajoute une exécution au journal. Une exécution n'est jamais modifiée.
+    /// Ajoute une exécution au journal. Une exécution n'est jamais modifiée,
+    /// sauf pour la marquer annulée ([`ExecutionLogRepository::mark_undone`]).
     ///
     /// # Erreurs
     ///
     /// Renvoie [`StoreError::AlreadyExists`] si une exécution porte déjà cet
     /// identifiant.
     fn append(&self, log: &ExecutionLog) -> Result<(), StoreError>;
+
+    /// Renvoie l'exécution, ou `None` si elle n'existe pas.
+    ///
+    /// # Erreurs
+    ///
+    /// Renvoie une erreur si le stockage échoue.
+    fn get(&self, id: RunId) -> Result<Option<ExecutionLog>, StoreError>;
+
+    /// Marque annulée, à la date `at`, une exécution réussie. Renvoie `false`
+    /// si l'exécution n'existe pas ou n'est pas réussie (déjà annulée, en
+    /// échec) : rien n'est alors modifié.
+    ///
+    /// # Erreurs
+    ///
+    /// Renvoie une erreur si le stockage échoue.
+    fn mark_undone(&self, id: RunId, at: DateTime<Utc>) -> Result<bool, StoreError>;
 
     /// Renvoie au plus `limit` exécutions, de la plus récente à la plus
     /// ancienne (date de début, puis identifiant).
@@ -239,6 +260,23 @@ pub trait DocumentRepository: Send + Sync {
     ///
     /// Renvoie une erreur si le stockage échoue.
     fn list_by_status(&self, status: DocumentStatus) -> Result<Vec<Document>, StoreError>;
+}
+
+/// Réglages de l'application, clé et valeur en texte.
+pub trait SettingsRepository: Send + Sync {
+    /// Valeur du réglage `key`, ou `None` s'il n'a jamais été enregistré.
+    ///
+    /// # Erreurs
+    ///
+    /// Renvoie une erreur si le stockage échoue.
+    fn get(&self, key: &str) -> Result<Option<String>, StoreError>;
+
+    /// Enregistre la valeur du réglage `key`, ou la remplace.
+    ///
+    /// # Erreurs
+    ///
+    /// Renvoie une erreur si le stockage échoue.
+    fn set(&self, key: &str, value: &str) -> Result<(), StoreError>;
 }
 
 /// Documents en zone d'attente.

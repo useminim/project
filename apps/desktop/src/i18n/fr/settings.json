@@ -33,5 +33,14 @@
     "deleteConfirmTitle": "Supprimer définitivement votre compte ?",
     "deleteConfirmDescription": "Cette action ne peut pas être annulée. Les workflows de cet ordinateur restent disponibles sans compte.",
     "deleteConfirm": "Supprimer"
+  },
+  "history": {
+    "title": "Historique",
+    "intro": "minim garde le détail de ses exécutions pendant cette durée, puis les efface au démarrage.",
+    "days": "Durée de conservation, en jours",
+    "daysHint": "De 1 à 3 650 jours (90 par défaut).",
+    "save": "Enregistrer",
+    "saved": "Durée de conservation enregistrée.",
+    "invalid": "Saisissez un nombre de jours entre 1 et 3 650."
   }
 }

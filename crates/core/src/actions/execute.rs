@@ -310,6 +310,7 @@ pub fn run_workflow(
             actions: records,
             error: failure.map(|code| code.as_str().to_owned()),
             started_at: request.started_at,
+            undone_at: None,
         },
         location,
         failure,

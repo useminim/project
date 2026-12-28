@@ -15,6 +15,7 @@ use crate::copies::{CopyKey, EncryptedCopies};
 use crate::documents::SqliteDocumentRepository;
 use crate::executions::SqliteExecutionLogRepository;
 use crate::key::{DatabaseKey, KeyError, KeyProvider};
+use crate::settings::SqliteSettingsRepository;
 use crate::waiting_zone::SqliteWaitingZoneRepository;
 use crate::workflows::SqliteWorkflowRepository;
 
@@ -23,6 +24,7 @@ use crate::workflows::SqliteWorkflowRepository;
 const MIGRATIONS: &[M<'static>] = &[
     M::up(include_str!("../migrations/001_initial.sql")),
     M::up(include_str!("../migrations/002_documents.sql")),
+    M::up(include_str!("../migrations/003_settings.sql")),
 ];
 
 /// Échec de l'ouverture de la base.
@@ -109,6 +111,12 @@ impl Database {
     #[must_use]
     pub fn documents(&self) -> SqliteDocumentRepository {
         SqliteDocumentRepository::new(self.clone())
+    }
+
+    /// Dépôt des réglages.
+    #[must_use]
+    pub fn settings(&self) -> SqliteSettingsRepository {
+        SqliteSettingsRepository::new(self.clone())
     }
 
     /// Dépôt de la zone d'attente.

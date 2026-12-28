@@ -10,6 +10,7 @@ pub mod document;
 pub mod execution;
 pub mod field;
 pub mod fingerprint;
+pub mod history;
 pub mod id;
 pub mod ingestion;
 pub mod matching;
@@ -35,6 +36,10 @@ pub use document::{
 pub use execution::{ActionRecord, ActionStatus, ExecutionLog, ExecutionStatus};
 pub use field::{FieldName, FieldNameError};
 pub use fingerprint::{Fingerprint, FingerprintError};
+pub use history::{
+    DEFAULT_RETENTION_DAYS, HistoryAction, HistoryEntry, HistoryService, MAX_RETENTION_DAYS,
+    RetentionError, UndoError, UndoRefusal,
+};
 pub use id::{DocumentId, IdError, OrganizationId, ProfileId, RunId, UserId, WorkflowId};
 pub use ingestion::{
     IngestionError, IngestionService, IngestionStores, OriginalProcessing, Preview, Processing,

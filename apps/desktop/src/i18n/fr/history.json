@@ -3,5 +3,51 @@
   "empty": {
     "title": "Aucune exécution",
     "description": "Chaque document traité par un workflow sera consigné ici."
+  },
+  "filters": "Filtres",
+  "period": {
+    "label": "Période",
+    "week": "7 derniers jours",
+    "month": "30 derniers jours",
+    "all": "Tout"
+  },
+  "workflow": {
+    "label": "Workflow",
+    "all": "Tous les workflows"
+  },
+  "status": {
+    "label": "Résultat",
+    "all": "Tous les résultats",
+    "success": "Réussi",
+    "failed": "En échec",
+    "sent_to_waiting_zone": "En zone d'attente",
+    "undone": "Annulé"
+  },
+  "trial": "Essai depuis le wizard",
+  "unknownWorkflow": "workflow supprimé",
+  "details": "Détail",
+  "duration": "{{action}} : {{duration}} ms",
+  "files_one": "{{count}} fichier",
+  "files_other": "{{count}} fichiers",
+  "actionStatus": {
+    "success": "réussi",
+    "failed": "en échec",
+    "rolled_back": "annulé après un échec"
+  },
+  "undo": "Annuler",
+  "undoneOn": "Annulé le {{date}}",
+  "undone": "Exécution annulée : les fichiers sont revenus à leur état d'avant.",
+  "undoRefused": {
+    "produced_file_changed": "Annulation impossible : un fichier produit a été modifié depuis. Rien n'a été défait.",
+    "produced_file_missing": "Annulation impossible : un fichier produit n'est plus à sa place. Rien n'a été défait.",
+    "original_location_taken": "Annulation impossible : un autre fichier occupe l'emplacement d'origine. Rien n'a été défait.",
+    "nothing_to_undo": "Cette exécution n'a rien modifié : il n'y a rien à annuler.",
+    "not_undoable": "Cette exécution ne peut plus être annulée."
+  },
+  "undoFailed": "L'annulation n'a pas pu être faite.",
+  "more": "Afficher plus",
+  "noResults": "Aucune exécution ne correspond à ces filtres.",
+  "error": {
+    "failed": "Échec : {{cause}}"
   }
 }

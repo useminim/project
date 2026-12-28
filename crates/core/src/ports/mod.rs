@@ -28,8 +28,8 @@ pub use reader::{
     TextSpan,
 };
 pub use store::{
-    DocumentRepository, ExecutionLogQuery, ExecutionLogRepository, PRIORITY_STEP, StoreError,
-    WaitingZoneRepository, WorkflowRepository,
+    DocumentRepository, ExecutionLogQuery, ExecutionLogRepository, PRIORITY_STEP,
+    SettingsRepository, StoreError, WaitingZoneRepository, WorkflowRepository,
 };
 pub use sync::{
     BoxFuture, CloudSync, EncryptedPayload, Revision, SyncBatch, SyncChange, SyncError,

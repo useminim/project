@@ -1,33 +1,19 @@
-import { useTranslation } from "react-i18next";
-import { EmptyState } from "../components/EmptyState";
+import { HistoryScreen } from "../history/HistoryScreen";
 import { SettingsScreen } from "../settings/SettingsScreen";
 import type { Section } from "../state/ui";
 import { WaitingZoneScreen } from "../waitingZone/WaitingZoneScreen";
 import { WorkflowsScreen } from "../workflows/WorkflowsScreen";
 
-/** Contenu d'une section. Les écrans réels remplacent peu à peu ces états vides. */
+/** Contenu d'une section. */
 export function SectionView({ section }: { section: Section }) {
-  const { t } = useTranslation();
-
-  if (section === "workflows") {
-    return <WorkflowsScreen />;
+  switch (section) {
+    case "workflows":
+      return <WorkflowsScreen />;
+    case "waitingZone":
+      return <WaitingZoneScreen />;
+    case "history":
+      return <HistoryScreen />;
+    case "settings":
+      return <SettingsScreen />;
   }
-  if (section === "waitingZone") {
-    return <WaitingZoneScreen />;
-  }
-  if (section === "settings") {
-    return <SettingsScreen />;
-  }
-
-  return (
-    <section className="section" aria-labelledby="section-title">
-      <h1 id="section-title" className="section__title">
-        {t(`${section}.title`)}
-      </h1>
-      <EmptyState
-        title={t(`${section}.empty.title`)}
-        description={t(`${section}.empty.description`)}
-      />
-    </section>
-  );
 }

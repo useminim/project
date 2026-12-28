@@ -19,7 +19,7 @@ use std::path::PathBuf;
 use crate::document::{Document, DocumentStatus};
 use crate::execution::{ExecutionLog, ExecutionStatus};
 use crate::ports::{
-    DocumentRepository, ExecutionLogQuery, ExecutionLogRepository, StoreError,
+    DocumentRepository, ExecutionLogQuery, ExecutionLogRepository, SettingsRepository, StoreError,
     WaitingZoneRepository, WorkflowRepository,
 };
 use crate::testing::samples;
@@ -259,6 +259,34 @@ pub fn execution_log_repository_contract(repo: &dyn ExecutionLogRepository) {
     assert_eq!(repo.purge_before(samples::date(2)).unwrap(), 2);
     assert_eq!(repo.recent(10).unwrap(), [same_time, third]);
     assert_eq!(repo.purge_before(samples::date(0)).unwrap(), 0);
+
+    // Lecture par identifiant, puis annulation d'une exécution réussie.
+    assert_eq!(repo.get(samples::run_id(999)).unwrap(), None);
+    let kept = log(50, 1, 30);
+    repo.append(&kept).unwrap();
+    assert_eq!(repo.get(kept.id).unwrap(), Some(kept.clone()));
+    assert!(repo.mark_undone(kept.id, samples::date(60)).unwrap());
+    let undone = repo.get(kept.id).unwrap().unwrap();
+    assert_eq!(undone.status, ExecutionStatus::Undone);
+    assert_eq!(undone.undone_at, Some(samples::date(60)));
+    assert!(
+        !repo.mark_undone(kept.id, samples::date(61)).unwrap(),
+        "une exécution n'est annulée qu'une fois"
+    );
+    assert!(
+        !repo
+            .mark_undone(samples::run_id(999), samples::date(61))
+            .unwrap()
+    );
+    assert_eq!(
+        repo.search(&ExecutionLogQuery {
+            status: Some(ExecutionStatus::Undone),
+            ..ExecutionLogQuery::default()
+        })
+        .unwrap(),
+        [undone],
+        "le statut annulé se filtre"
+    );
 }
 
 /// Vérifie le contrat de [`DocumentRepository`] sur un dépôt vide.
@@ -411,4 +439,26 @@ pub fn waiting_zone_repository_contract(repo: &dyn WaitingZoneRepository) {
     assert!(repo.remove(late.document_id).unwrap());
     assert!(!repo.remove(late.document_id).unwrap());
     assert_eq!(repo.list().unwrap(), [same_time, retried]);
+}
+
+/// Vérifie le contrat de [`SettingsRepository`] sur un dépôt vide.
+///
+/// # Panics
+///
+/// Échoue dès qu'une règle du contrat n'est pas respectée.
+pub fn settings_repository_contract(repo: &dyn SettingsRepository) {
+    assert_eq!(repo.get("history.retention_days").unwrap(), None);
+    repo.set("history.retention_days", "30").unwrap();
+    repo.set("autre", "valeur").unwrap();
+    assert_eq!(
+        repo.get("history.retention_days").unwrap().as_deref(),
+        Some("30")
+    );
+    repo.set("history.retention_days", "120").unwrap();
+    assert_eq!(
+        repo.get("history.retention_days").unwrap().as_deref(),
+        Some("120"),
+        "une nouvelle valeur remplace l'ancienne"
+    );
+    assert_eq!(repo.get("autre").unwrap().as_deref(), Some("valeur"));
 }

@@ -3,5 +3,51 @@
   "empty": {
     "title": "No runs",
     "description": "Every document processed by a workflow will be recorded here."
+  },
+  "filters": "Filters",
+  "period": {
+    "label": "Period",
+    "week": "Last 7 days",
+    "month": "Last 30 days",
+    "all": "All"
+  },
+  "workflow": {
+    "label": "Workflow",
+    "all": "All workflows"
+  },
+  "status": {
+    "label": "Result",
+    "all": "All results",
+    "success": "Succeeded",
+    "failed": "Failed",
+    "sent_to_waiting_zone": "In the waiting zone",
+    "undone": "Undone"
+  },
+  "trial": "Trial from the wizard",
+  "unknownWorkflow": "deleted workflow",
+  "details": "Details",
+  "duration": "{{action}}: {{duration}} ms",
+  "files_one": "{{count}} file",
+  "files_other": "{{count}} files",
+  "actionStatus": {
+    "success": "succeeded",
+    "failed": "failed",
+    "rolled_back": "rolled back after a failure"
+  },
+  "undo": "Undo",
+  "undoneOn": "Undone on {{date}}",
+  "undone": "Execution undone: the files are back as they were.",
+  "undoRefused": {
+    "produced_file_changed": "Cannot undo: a produced file was modified since. Nothing was undone.",
+    "produced_file_missing": "Cannot undo: a produced file is no longer where it was. Nothing was undone.",
+    "original_location_taken": "Cannot undo: another file is at the original location. Nothing was undone.",
+    "nothing_to_undo": "This execution changed nothing: there is nothing to undo.",
+    "not_undoable": "This execution can no longer be undone."
+  },
+  "undoFailed": "The undo could not be done.",
+  "more": "Show more",
+  "noResults": "No execution matches these filters.",
+  "error": {
+    "failed": "Failed: {{cause}}"
   }
 }

@@ -32,6 +32,10 @@ pub struct ExecutionLog {
     pub error: Option<String>,
     /// Début de l'exécution.
     pub started_at: DateTime<Utc>,
+    /// Annulation de l'exécution depuis l'historique, si elle a été annulée.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub undone_at: Option<DateTime<Utc>>,
 }
 
 /// Résultat global d'une exécution.
@@ -45,6 +49,9 @@ pub enum ExecutionStatus {
     Failed,
     /// Le document a été placé en zone d'attente.
     SentToWaitingZone,
+    /// L'exécution avait réussi, puis a été annulée depuis l'historique :
+    /// les fichiers sont revenus à leur état d'avant.
+    Undone,
 }
 
 /// Trace d'une action au sein d'une exécution.

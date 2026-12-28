@@ -10,8 +10,8 @@ use std::sync::Arc;
 
 use chrono::Utc;
 use minim_core::ports::{
-    DocumentCopies, DocumentRepository, ExecutionLogRepository, WaitingZoneRepository,
-    WorkflowRepository,
+    DocumentCopies, DocumentRepository, ExecutionLogRepository, SettingsRepository,
+    WaitingZoneRepository, WorkflowRepository,
 };
 use minim_store::{
     DatabaseKey, FileKeyProvider, KeyError, KeyProvider, OpenError, QuarantineReason,
@@ -82,6 +82,8 @@ pub struct Repositories {
     pub waiting_zone: Arc<dyn WaitingZoneRepository>,
     /// Copies chiffrées des documents en zone d'attente (D-40).
     pub copies: Arc<dyn DocumentCopies>,
+    /// Réglages de l'application.
+    pub settings: Arc<dyn SettingsRepository>,
 }
 
 /// Stockage tel qu'il est au démarrage, géré par Tauri.
@@ -179,6 +181,7 @@ pub fn open(directory: &Path) -> Storage {
                 documents: Arc::new(database.documents()),
                 waiting_zone: Arc::new(database.waiting_zone()),
                 copies: Arc::new(database.document_copies(directory.join(COPIES_DIR))),
+                settings: Arc::new(database.settings()),
             }),
             status: StorageStatus {
                 available: true,

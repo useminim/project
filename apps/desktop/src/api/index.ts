@@ -11,6 +11,14 @@ export {
 export { pickFile, pickFolder } from "./dialog";
 export { type FileDropHandlers, onFileDrop } from "./drop";
 export {
+  getHistoryRetention,
+  HISTORY_CHANGED,
+  listExecutions,
+  onHistoryChanged,
+  setHistoryRetention,
+  undoExecution,
+} from "./history";
+export {
   cancelIngestion,
   INGESTION_FINISHED,
   INGESTION_PROGRESS,

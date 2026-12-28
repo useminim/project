@@ -12,6 +12,7 @@ mod documents;
 mod errors;
 mod executions;
 mod key;
+mod settings;
 mod waiting_zone;
 mod workflows;
 
@@ -22,5 +23,6 @@ pub use database::{
 pub use documents::SqliteDocumentRepository;
 pub use executions::SqliteExecutionLogRepository;
 pub use key::{DatabaseKey, FileKeyProvider, InMemoryKeyProvider, KEY_LEN, KeyError, KeyProvider};
+pub use settings::SqliteSettingsRepository;
 pub use waiting_zone::SqliteWaitingZoneRepository;
 pub use workflows::SqliteWorkflowRepository;

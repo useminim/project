@@ -3,4 +3,4 @@
 /**
  * Résultat global d'une exécution.
  */
-export type ExecutionStatus = "success" | "failed" | "sent_to_waiting_zone";
+export type ExecutionStatus = "success" | "failed" | "sent_to_waiting_zone" | "undone";
