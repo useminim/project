@@ -11,7 +11,7 @@ Parcours principaux joués sur l'application réelle, sous Windows et Linux, en 
 Une fois :
 
 - `cargo install tauri-driver --version 2.2.0 --locked`
-- **Linux** : `sudo apt-get install webkit2gtk-driver` (`webkitgtk-webdriver` sous Ubuntu 26.04), et `xvfb` sans écran (CI).
+- **Linux** : `sudo apt-get install webkitgtk-webdriver` (`webkit2gtk-driver` avant Ubuntu 26.04), et `xvfb` sans écran (CI).
 - **Windows** : `pnpm --filter @minim/e2e fetch:edgedriver` (à relancer après une mise à jour de WebView2).
 
 Puis :

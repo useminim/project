@@ -80,17 +80,21 @@ jobs:
       - uses: actions/checkout@v7
 
       # Dépendances de Tauri, pilote WebDriver de WebKitGTK et écran virtuel.
+      # Le paquet du pilote s'appelle `webkitgtk-webdriver` depuis Ubuntu
+      # 26.04, `webkit2gtk-driver` avant.
       - name: Install Tauri system dependencies
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
+          driver=webkitgtk-webdriver
+          apt-cache show "$driver" > /dev/null 2>&1 || driver=webkit2gtk-driver
           sudo apt-get install -y \
             libwebkit2gtk-4.1-dev \
             libxdo-dev \
             libssl-dev \
             libayatana-appindicator3-dev \
             librsvg2-dev \
-            webkit2gtk-driver \
+            "$driver" \
             xvfb
 
       - uses: pnpm/action-setup@v6
