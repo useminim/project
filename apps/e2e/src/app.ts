@@ -54,7 +54,7 @@ async function waitForPort(port: number, timeoutMs: number): Promise<void> {
     }
     await new Promise((wait) => setTimeout(wait, 200));
   }
-  throw new Error(`tauri-driver ne répond pas sur le port ${port}.`);
+  throw new Error(`Rien ne répond sur le port ${port}.`);
 }
 
 /**
@@ -81,15 +81,58 @@ export interface RunningApp {
   close: () => Promise<void>;
 }
 
-/** Processus lancé par les tests, arrêté avec toute sa descendance. */
-function stop(child: ChildProcess): void {
+/**
+ * Processus lancé par les tests, arrêté avec toute sa descendance. Le test
+ * attend sa fin (5 s au plus) puis le détache : un processus récalcitrant ne
+ * doit pas empêcher le lanceur de tests de se terminer.
+ */
+async function stop(child: ChildProcess): Promise<void> {
+  const exited =
+    child.exitCode !== null || child.signalCode !== null
+      ? Promise.resolve()
+      : new Promise<void>((done) => child.once("exit", () => done()));
   if (process.platform === "win32" && child.pid !== undefined) {
     // Sous Windows, `kill` n'arrête pas les enfants (processus PDFium,
     // processus de la webview).
-    spawn("taskkill", ["/PID", String(child.pid), "/T", "/F"], { stdio: "ignore" });
+    const killer = spawn("taskkill", ["/PID", String(child.pid), "/T", "/F"], { stdio: "ignore" });
+    await new Promise<void>((done) => {
+      killer.once("exit", () => done());
+      killer.once("error", () => done());
+    });
   } else {
     child.kill();
   }
+  await Promise.race([exited, new Promise((wait) => setTimeout(wait, 5_000))]);
+  child.unref();
+}
+
+/** Arrête tous les processus lancés par les tests. */
+async function stopAll(processes: ChildProcess[]): Promise<void> {
+  await Promise.all(processes.map(stop));
+}
+
+/**
+ * TEMPORAIRE (diagnostic de la CI Windows) : processus de la webview et
+ * leur ligne de commande, pour savoir si elle a démarré et avec quels
+ * arguments.
+ */
+async function printWebviewProcesses(): Promise<void> {
+  if (process.platform !== "win32" || !process.env.CI) {
+    return;
+  }
+  const listing = spawn(
+    "powershell",
+    [
+      "-NoProfile",
+      "-Command",
+      "Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'msedgewebview2|minim-desktop' } | Format-List ProcessId,ParentProcessId,Name,CommandLine",
+    ],
+    { stdio: ["ignore", "inherit", "inherit"] },
+  );
+  await new Promise<void>((done) => {
+    listing.once("exit", () => done());
+    listing.once("error", () => done());
+  });
 }
 
 /** Variables d'environnement de l'application : tout reste dans `root`. */
@@ -113,13 +156,13 @@ function appEnvironment(root: string): NodeJS.ProcessEnv {
  * Linux : tauri-driver lance l'application et relaie WebDriver vers
  * WebKitWebDriver.
  */
-async function startWithTauriDriver(root: string): Promise<{ processes: ChildProcess[] }> {
+async function startWithTauriDriver(root: string, processes: ChildProcess[]): Promise<void> {
   const driver = spawn(process.env.TAURI_DRIVER ?? "tauri-driver", ["--port", String(driverPort)], {
     env: appEnvironment(root),
     stdio: ["ignore", "inherit", "inherit"],
   });
+  processes.push(driver);
   await waitForPort(driverPort, 30_000);
-  return { processes: [driver] };
 }
 
 /**
@@ -128,7 +171,7 @@ async function startWithTauriDriver(root: string): Promise<{ processes: ChildPro
  * par msedgedriver (via tauri-driver), la webview ne lui signalait pas son
  * port sur les runners de la CI.
  */
-async function startWithEdgeDriver(root: string): Promise<{ processes: ChildProcess[] }> {
+async function startWithEdgeDriver(root: string, processes: ChildProcess[]): Promise<void> {
   const edgeDriver =
     process.env.MINIM_E2E_NATIVE_DRIVER ??
     join(repositoryRoot, "target", "e2e", "msedgedriver.exe");
@@ -144,6 +187,7 @@ async function startWithEdgeDriver(root: string): Promise<{ processes: ChildProc
     },
     stdio: ["ignore", "inherit", "inherit"],
   });
+  processes.push(app);
   const driverArgs = [`--port=${driverPort}`];
   // TEMPORAIRE (diagnostic de la CI Windows) : journal détaillé, affiché si
   // l'application ne peut pas être pilotée.
@@ -151,8 +195,8 @@ async function startWithEdgeDriver(root: string): Promise<{ processes: ChildProc
     driverArgs.push("--verbose", `--log-path=${join(root, "msedgedriver.log")}`);
   }
   const driver = spawn(edgeDriver, driverArgs, { stdio: ["ignore", "inherit", "inherit"] });
+  processes.push(driver);
   await Promise.all([waitForPort(debuggingPort, 60_000), waitForPort(driverPort, 30_000)]);
-  return { processes: [driver, app] };
 }
 
 /** Lance l'application dans un dossier temporaire neuf. */
@@ -164,9 +208,11 @@ export async function launch(): Promise<RunningApp> {
   await mkdir(files);
 
   const windows = process.platform === "win32";
-  let processes: ChildProcess[] = [];
+  // Rempli dès le lancement de chaque processus, pour qu'un échec au
+  // démarrage les arrête aussi.
+  const processes: ChildProcess[] = [];
   try {
-    ({ processes } = await (windows ? startWithEdgeDriver(root) : startWithTauriDriver(root)));
+    await (windows ? startWithEdgeDriver(root, processes) : startWithTauriDriver(root, processes));
     const browser = await remote({
       hostname: "127.0.0.1",
       port: driverPort,
@@ -189,12 +235,13 @@ export async function launch(): Promise<RunningApp> {
       files,
       close: async () => {
         await browser.deleteSession().catch(() => undefined);
-        processes.forEach(stop);
+        await stopAll(processes);
         await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
       },
     };
   } catch (error) {
-    processes.forEach(stop);
+    await printWebviewProcesses();
+    await stopAll(processes);
     await printAppLogs(join(root, "app", "logs"));
     // TEMPORAIRE (diagnostic de la CI Windows).
     const log = await readFile(join(root, "msedgedriver.log"), "utf8").catch(() => "");
