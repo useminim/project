@@ -25,7 +25,7 @@
     "backend:test": "node scripts/backend-test.mjs"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.10",
+    "@biomejs/biome": "2.6.12",
     "supabase": "2.122.0"
   }
 }
