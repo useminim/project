@@ -164,7 +164,40 @@ pub fn run() -> tauri::Result<()> {
             Ok(())
         })
         .invoke_handler(commands::handler())
-        .run(tauri::generate_context!())
+        .run(context())
+}
+
+/// Contexte de l'application, généré depuis `tauri.conf.json`.
+fn context() -> tauri::Context {
+    #[cfg_attr(not(feature = "e2e"), allow(unused_mut))]
+    let mut context = tauri::generate_context!();
+    #[cfg(feature = "e2e")]
+    if let Some(extra) = std::env::var(WEBVIEW2_ARGUMENTS_VARIABLE)
+        .ok()
+        .filter(|extra| !extra.trim().is_empty())
+    {
+        for window in &mut context.config_mut().app.windows {
+            window.additional_browser_args = Some(webview2_arguments(&extra));
+        }
+    }
+    context
+}
+
+/// Variable lue par WebView2 pour ajouter des arguments à sa ligne de
+/// commande. Elle est ignorée dès que l'application fixe ses propres
+/// arguments, ce que fait Tauri : le build `e2e` la transmet donc lui-même,
+/// pour ouvrir le port de débogage auquel msedgedriver s'attache.
+#[cfg(feature = "e2e")]
+const WEBVIEW2_ARGUMENTS_VARIABLE: &str = "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS";
+
+/// Arguments par défaut de Tauri pour WebView2, suivis de `extra`.
+#[cfg(feature = "e2e")]
+fn webview2_arguments(extra: &str) -> String {
+    format!(
+        "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
+         --autoplay-policy=no-user-gesture-required {}",
+        extra.trim()
+    )
 }
 
 /// Démarre la file de traitement, puis y place les documents laissés en
@@ -216,4 +249,18 @@ fn start_ingestion(
         Err(error) => tracing::warn!(%error, "reprise des documents impossible"),
     }
     Some(queue)
+}
+
+#[cfg(all(test, feature = "e2e"))]
+mod tests {
+    use super::webview2_arguments;
+
+    #[test]
+    fn webview2_arguments_keep_the_tauri_defaults() {
+        assert_eq!(
+            webview2_arguments(" --remote-debugging-port=9223 "),
+            "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
+             --autoplay-policy=no-user-gesture-required --remote-debugging-port=9223"
+        );
+    }
 }
