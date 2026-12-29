@@ -2,6 +2,8 @@
 // libellé des champs. Les espaces insécables de la typographie française sont
 // lus comme des espaces ordinaires.
 
+import { Key } from "webdriverio";
+
 type Browser = WebdriverIO.Browser;
 
 const timeout = 30_000;
@@ -45,9 +47,23 @@ export async function field(browser: Browser, label: string) {
   return element;
 }
 
-/** Remplace le contenu du champ `label` par `value`. */
+/**
+ * Remplace le contenu du champ `label` par `value`. Un champ contrôlé par
+ * React peut retrouver sa valeur juste après avoir été vidé : la saisie est
+ * vérifiée et reprise si besoin.
+ */
 export async function fill(browser: Browser, label: string, value: string): Promise<void> {
-  await (await field(browser, label)).setValue(value);
+  const element = await field(browser, label);
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    await element.click();
+    await browser.keys([Key.Ctrl, "a"]);
+    await browser.keys(Key.Backspace);
+    await element.addValue(value);
+    if ((await element.getValue()) === value) {
+      return;
+    }
+  }
+  throw new Error(`Le champ « ${label} » n'a pas pu être rempli.`);
 }
 
 /** Attend que `text` apparaisse dans la page. */

@@ -2,7 +2,7 @@
 
 Parcours principaux joués sur l'application réelle, sous Windows et Linux, en CI (job `End-to-end`) : créer un workflow, déposer un PDF, vérifier les fichiers sur le disque, annuler depuis l'historique, décider en zone d'attente.
 
-- **Outils** : [`tauri-driver`](https://v2.tauri.app/develop/tests/webdriver/) (MIT/Apache-2.0) relaie WebDriver vers le pilote du système : WebKitWebDriver sous Linux, msedgedriver sous Windows. Les tests utilisent WebdriverIO (MIT) et l'exécuteur de tests de Node (`node --test`).
+- **Outils** : sous Linux, [`tauri-driver`](https://v2.tauri.app/develop/tests/webdriver/) (MIT/Apache-2.0) lance l'application et relaie WebDriver vers WebKitWebDriver. Sous Windows, le test lance l'application avec un port de débogage pour sa webview, et msedgedriver s'y attache (`debuggerAddress`) : lancée par msedgedriver, la webview ne lui signalait pas son port sur les runners de la CI. Les tests utilisent WebdriverIO (MIT) et l'exécuteur de tests de Node (`node --test`).
 - **Application testée** : le build `e2e` (`pnpm build:e2e`). Il lit `MINIM_E2E_DIR` et y garde ses données, ses logs et la clé de sa base. Le trousseau, les dossiers de l'utilisateur et le réseau ne sont jamais utilisés. Chaque lancement part d'un dossier temporaire neuf, supprimé à la fin.
 - **Documents** : des PDF synthétiques écrits par les tests (`src/pdf.ts`). Aucun document réel.
 
@@ -10,8 +10,7 @@ Parcours principaux joués sur l'application réelle, sous Windows et Linux, en 
 
 Une fois :
 
-- `cargo install tauri-driver --version 2.2.0 --locked`
-- **Linux** : `sudo apt-get install webkitgtk-webdriver` (`webkit2gtk-driver` avant Ubuntu 26.04), et `xvfb` sans écran (CI).
+- **Linux** : `cargo install tauri-driver --version 2.2.0 --locked`, puis `sudo apt-get install webkitgtk-webdriver` (`webkit2gtk-driver` avant Ubuntu 26.04), et `xvfb` sans écran (CI).
 - **Windows** : `pnpm --filter @minim/e2e fetch:edgedriver` (à relancer après une mise à jour de WebView2).
 
 Puis :

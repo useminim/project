@@ -116,7 +116,9 @@ jobs:
           path: apps/desktop/src-tauri/resources/pdfium
           key: pdfium-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/fetch-pdfium.mjs') }}
 
+      # Sous Windows, msedgedriver s'attache directement à la webview.
       - uses: taiki-e/install-action@v2
+        if: runner.os == 'Linux'
         with:
           tool: tauri-driver@2.2.0
 
