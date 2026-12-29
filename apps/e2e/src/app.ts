@@ -8,7 +8,7 @@
 
 import { type ChildProcess, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, realpath, rm } from "node:fs/promises";
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -52,6 +52,22 @@ async function waitForPort(port: number, timeoutMs: number): Promise<void> {
     await new Promise((wait) => setTimeout(wait, 200));
   }
   throw new Error(`tauri-driver ne répond pas sur le port ${port}.`);
+}
+
+/**
+ * Affiche les logs de l'application quand elle n'a pas pu être pilotée : sans
+ * eux, un échec en CI est muet. Ils ne contiennent ni contenu de document ni
+ * donnée personnelle.
+ */
+async function printAppLogs(directory: string): Promise<void> {
+  const files = await readdir(directory).catch(() => []);
+  if (files.length === 0) {
+    console.error(`Aucun log de l'application dans ${directory}.`);
+  }
+  for (const file of files) {
+    const content = await readFile(join(directory, file), "utf8").catch(() => "");
+    console.error(`--- ${file}\n${content}`);
+  }
 }
 
 /** Application lancée, avec son dossier de fichiers de test. */
@@ -121,6 +137,7 @@ export async function launch(): Promise<RunningApp> {
     };
   } catch (error) {
     driver.kill();
+    await printAppLogs(join(root, "app", "logs"));
     await rm(root, { recursive: true, force: true }).catch(() => undefined);
     throw error;
   }
