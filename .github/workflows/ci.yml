@@ -137,18 +137,6 @@ jobs:
         if: runner.os == 'Linux'
         run: xvfb-run --auto-servernum pnpm e2e
 
-      # TEMPORAIRE (diagnostic) : une stratégie Edge ou WebView2 du runner
-      # peut interdire le port de débogage auquel msedgedriver s'attache.
-      - name: Show Edge and WebView2 policies
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          foreach ($key in 'HKLM:\SOFTWARE\Policies\Microsoft\Edge', 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2', 'HKCU:\SOFTWARE\Policies\Microsoft\Edge', 'HKLM:\SOFTWARE\WOW6432Node\Policies\Microsoft\Edge') {
-            if (Test-Path $key) { "--- $key"; Get-ItemProperty $key | Format-List; Get-ChildItem $key -Recurse | Format-List }
-            else { "--- $key (absente)" }
-          }
-          Get-ChildItem env: | Where-Object { $_.Name -like 'WEBVIEW2*' } | Format-List
-
       - name: Run end-to-end tests
         if: runner.os == 'Windows'
         run: pnpm e2e

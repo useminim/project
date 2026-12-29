@@ -111,30 +111,6 @@ async function stopAll(processes: ChildProcess[]): Promise<void> {
   await Promise.all(processes.map(stop));
 }
 
-/**
- * TEMPORAIRE (diagnostic de la CI Windows) : processus de la webview et
- * leur ligne de commande, pour savoir si elle a démarré et avec quels
- * arguments.
- */
-async function printWebviewProcesses(): Promise<void> {
-  if (process.platform !== "win32" || !process.env.CI) {
-    return;
-  }
-  const listing = spawn(
-    "powershell",
-    [
-      "-NoProfile",
-      "-Command",
-      "Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'msedgewebview2|minim-desktop' } | Format-List ProcessId,ParentProcessId,Name,CommandLine",
-    ],
-    { stdio: ["ignore", "inherit", "inherit"] },
-  );
-  await new Promise<void>((done) => {
-    listing.once("exit", () => done());
-    listing.once("error", () => done());
-  });
-}
-
 /** Variables d'environnement de l'application : tout reste dans `root`. */
 function appEnvironment(root: string): NodeJS.ProcessEnv {
   return {
@@ -167,9 +143,10 @@ async function startWithTauriDriver(root: string, processes: ChildProcess[]): Pr
 
 /**
  * Windows : le test lance lui-même l'application, sa webview ouvrant un port
- * de débogage fixe, puis msedgedriver s'y attache (`debuggerAddress`). Lancée
- * par msedgedriver (via tauri-driver), la webview ne lui signalait pas son
- * port sur les runners de la CI.
+ * de débogage fixe, puis msedgedriver s'y attache (`debuggerAddress`). WebView2
+ * ignore `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` quand l'application fixe ses
+ * propres arguments, ce que fait toujours Tauri : seul le build `e2e` la
+ * transmet à sa webview.
  */
 async function startWithEdgeDriver(root: string, processes: ChildProcess[]): Promise<void> {
   const edgeDriver =
@@ -188,13 +165,9 @@ async function startWithEdgeDriver(root: string, processes: ChildProcess[]): Pro
     stdio: ["ignore", "inherit", "inherit"],
   });
   processes.push(app);
-  const driverArgs = [`--port=${driverPort}`];
-  // TEMPORAIRE (diagnostic de la CI Windows) : journal détaillé, affiché si
-  // l'application ne peut pas être pilotée.
-  if (process.env.CI) {
-    driverArgs.push("--verbose", `--log-path=${join(root, "msedgedriver.log")}`);
-  }
-  const driver = spawn(edgeDriver, driverArgs, { stdio: ["ignore", "inherit", "inherit"] });
+  const driver = spawn(edgeDriver, [`--port=${driverPort}`], {
+    stdio: ["ignore", "inherit", "inherit"],
+  });
   processes.push(driver);
   await Promise.all([waitForPort(debuggingPort, 60_000), waitForPort(driverPort, 30_000)]);
 }
@@ -240,14 +213,8 @@ export async function launch(): Promise<RunningApp> {
       },
     };
   } catch (error) {
-    await printWebviewProcesses();
     await stopAll(processes);
     await printAppLogs(join(root, "app", "logs"));
-    // TEMPORAIRE (diagnostic de la CI Windows).
-    const log = await readFile(join(root, "msedgedriver.log"), "utf8").catch(() => "");
-    if (log) {
-      console.error(`--- msedgedriver.log\n${log.split("\n").slice(-300).join("\n")}`);
-    }
     await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 }).catch(
       () => undefined,
     );
