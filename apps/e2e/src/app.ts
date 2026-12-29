@@ -100,11 +100,12 @@ export async function launch(): Promise<RunningApp> {
       ...process.env,
       // Lu par le build `e2e` : données, logs et clé de la base.
       MINIM_E2E_DIR: join(root, "app"),
-      // Données de la webview (cache, stockage local) : Linux, puis Windows.
+      // Données de la webview sous Linux (cache, stockage local). Sous
+      // Windows, msedgedriver lance la webview avec son propre dossier
+      // temporaire : le forcer ici l'empêcherait de s'y connecter.
       XDG_DATA_HOME: join(root, "xdg", "data"),
       XDG_CACHE_HOME: join(root, "xdg", "cache"),
       XDG_CONFIG_HOME: join(root, "xdg", "config"),
-      WEBVIEW2_USER_DATA_FOLDER: join(root, "webview"),
       // Aucun projet Supabase : les tests ne sortent pas de la machine.
       MINIM_SUPABASE_URL: "",
       MINIM_SUPABASE_ANON_KEY: "",
