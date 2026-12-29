@@ -26,7 +26,15 @@ interface IngestionState {
 export const useIngestionStore = create<IngestionState>()((set) => ({
   current: null,
   summary: null,
-  started: (batch) => set({ current: { batch, done: 0, total: 0 }, summary: null }),
+  // Les événements d'un petit lot peuvent arriver avant la réponse de la
+  // commande qui l'a lancé : un lot déjà avancé ou terminé n'est pas remis à
+  // zéro, sinon l'interface resterait sur « Préparation des documents… ».
+  started: (batch) =>
+    set((state) =>
+      state.current?.batch === batch || state.summary?.batch === batch
+        ? state
+        : { current: { batch, done: 0, total: 0 }, summary: null },
+    ),
   progressed: ({ batch, done, total }) => set({ current: { batch, done, total } }),
   finished: (summary) =>
     set((state) => ({
