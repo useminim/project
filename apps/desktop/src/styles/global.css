@@ -61,6 +61,10 @@ p {
 }
 
 .shell__content {
+  /* Les éléments en position absolue (texte réservé aux lecteurs d'écran)
+     restent dans la zone qui défile : sinon ils font déborder la page
+     entière, qui affiche alors une seconde barre de défilement (#168). */
+  position: relative;
   overflow: auto;
   padding: var(--space-8);
 }
