@@ -7,6 +7,7 @@ import type { ValidationError } from "../../bindings/ValidationError";
 import type { Workflow } from "../../bindings/Workflow";
 import { Toaster } from "../../components/Toaster";
 import { WorkflowsScreen } from "../WorkflowsScreen";
+import { joinFolder, subfolderParts } from "./ActionsStep";
 
 afterEach(() => {
   cleanup();
@@ -101,6 +102,11 @@ describe("WizardScreen", () => {
     await user.click(screen.getByRole("button", { name: "+ Déplacer" }));
     await user.click(screen.getByRole("button", { name: "Choisir un dossier…" }));
     expect(await screen.findByText("C:\\Users\\Alice\\Comptabilité")).toBeTruthy();
+    // Un nouveau sous-dossier, que minim créera au premier document rangé.
+    await user.type(screen.getByLabelText("Nouveau sous-dossier (facultatif)"), "Factures 2026");
+    expect(
+      screen.getByText("Les documents iront dans : C:\\Users\\Alice\\Comptabilité\\Factures 2026"),
+    ).toBeTruthy();
     // Le bouton « Nouveau dossier » est proposé, y compris sous macOS.
     expect(calls.find((call) => call.command === "plugin:dialog|open")?.args).toMatchObject({
       options: { directory: true, canCreateDirectories: true },
@@ -110,7 +116,7 @@ describe("WizardScreen", () => {
     expect(await screen.findByText(/Étape 3 sur 3/)).toBeTruthy();
     const summary = screen.getByRole("region", { name: "Ce que fera le workflow" });
     expect(nbsp(summary.textContent ?? "")).toContain("Quand Le nom contient « facture »");
-    expect(summary.textContent).toContain("puis déplacer vers Comptabilité");
+    expect(summary.textContent).toContain("puis déplacer vers Factures 2026");
     expect((screen.getByLabelText("Nom du workflow") as HTMLInputElement).value).toBe("Facture");
     await user.click(screen.getByRole("button", { name: "Créer le workflow" }));
 
@@ -126,7 +132,11 @@ describe("WizardScreen", () => {
       },
       actions: [
         { type: "rename", template: "{date_in_name:YYYY-MM-DD}_{original_name}" },
-        { type: "move", destination: "C:\\Users\\Alice\\Comptabilité", create_folders: false },
+        {
+          type: "move",
+          destination: "C:\\Users\\Alice\\Comptabilité\\Factures 2026",
+          create_folders: true,
+        },
       ],
     });
     // Retour à la liste.
@@ -257,5 +267,23 @@ describe("WizardScreen", () => {
       within(screen.getByRole("alertdialog")).getByRole("button", { name: "Abandonner" }),
     );
     expect(await screen.findByText("Aucun workflow pour l'instant")).toBeTruthy();
+  });
+});
+
+describe("new subfolder", () => {
+  it("accepts simple and nested names, and refuses unsafe ones", () => {
+    expect(subfolderParts("")).toEqual([]);
+    expect(subfolderParts("  Factures 2026 ")).toEqual(["Factures 2026"]);
+    expect(subfolderParts("2026/Mars")).toEqual(["2026", "Mars"]);
+    expect(subfolderParts("2026\\Mars")).toEqual(["2026", "Mars"]);
+    for (const unsafe of ["..", "a/../b", "/etc", "\\Windows", "C:\\Temp", "rapport?"]) {
+      expect(subfolderParts(unsafe), unsafe).toBeNull();
+    }
+  });
+
+  it("joins with the separator the chosen folder uses", () => {
+    expect(joinFolder("C:\\Users\\Alice\\", ["2026", "Mars"])).toBe("C:\\Users\\Alice\\2026\\Mars");
+    expect(joinFolder("/home/alice/Factures", ["2026"])).toBe("/home/alice/Factures/2026");
+    expect(joinFolder("/home/alice", [])).toBe("/home/alice");
   });
 });

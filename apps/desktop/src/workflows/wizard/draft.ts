@@ -59,7 +59,7 @@ export function defaultAction(type: SimpleAction): Action {
     case "rename":
       return { type, template: "{date_in_name:YYYY-MM-DD}_{original_name}.{extension}" };
     case "move":
-      return { type, destination: "", create_folders: false };
+      return { type, destination: "", create_folders: true };
     case "copy":
       return { type, destination: "" };
     case "convert":
