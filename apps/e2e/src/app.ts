@@ -8,7 +8,7 @@
 
 import { type ChildProcess, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readdir, readFile, realpath, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -92,7 +92,14 @@ export async function launch(): Promise<RunningApp> {
   const nativeDriver =
     process.env.MINIM_E2E_NATIVE_DRIVER ??
     (process.platform === "win32" && existsSync(fetchedEdgeDriver) ? fetchedEdgeDriver : undefined);
-  if (nativeDriver) {
+  // TEMPORAIRE (diagnostic de la CI Windows) : en CI, msedgedriver écrit un
+  // journal détaillé, affiché si l'application ne peut pas être pilotée.
+  const driverLog = join(root, "msedgedriver.log");
+  if (nativeDriver && process.platform === "win32" && process.env.CI) {
+    const wrapper = join(root, "msedgedriver-verbose.cmd");
+    await writeFile(wrapper, `@"${nativeDriver}" %* --verbose --log-path="${driverLog}"\r\n`);
+    args.push("--native-driver", wrapper);
+  } else if (nativeDriver) {
     args.push("--native-driver", nativeDriver);
   }
   const driver: ChildProcess = spawn(process.env.TAURI_DRIVER ?? "tauri-driver", args, {
@@ -139,6 +146,11 @@ export async function launch(): Promise<RunningApp> {
   } catch (error) {
     driver.kill();
     await printAppLogs(join(root, "app", "logs"));
+    // TEMPORAIRE (diagnostic de la CI Windows).
+    const log = await readFile(driverLog, "utf8").catch(() => "");
+    if (log) {
+      console.error(`--- msedgedriver.log\n${log.split("\n").slice(-300).join("\n")}`);
+    }
     await rm(root, { recursive: true, force: true }).catch(() => undefined);
     throw error;
   }
