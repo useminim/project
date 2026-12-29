@@ -141,6 +141,35 @@ impl SessionStore for KeychainSessionStore {
     }
 }
 
+/// Session gardée en mémoire le temps du lancement : build des tests de bout
+/// en bout, qui ne doit jamais toucher au trousseau de l'utilisateur.
+#[derive(Default)]
+pub struct MemorySessionStore(std::sync::Mutex<Option<Session>>);
+
+impl MemorySessionStore {
+    fn session(&self) -> std::sync::MutexGuard<'_, Option<Session>> {
+        self.0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+}
+
+impl SessionStore for MemorySessionStore {
+    fn load(&self) -> Result<Option<Session>, SessionStoreError> {
+        Ok(self.session().clone())
+    }
+
+    fn save(&self, session: &Session) -> Result<(), SessionStoreError> {
+        *self.session() = Some(session.clone());
+        Ok(())
+    }
+
+    fn clear(&self) -> Result<(), SessionStoreError> {
+        *self.session() = None;
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

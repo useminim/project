@@ -4,6 +4,7 @@ pub mod account;
 pub mod commands;
 pub mod diagnostics;
 pub mod error;
+pub mod folders;
 pub mod ingestion;
 pub mod keychain;
 pub mod logging;
@@ -48,8 +49,17 @@ pub fn run() -> tauri::Result<()> {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
-            let log_dir = app.path().app_log_dir()?;
-            let guard = logging::init(&log_dir)?;
+            let folders = folders::resolve(app)?;
+            // Build des tests de bout en bout seulement : la page peut émettre
+            // l'événement de dépôt de fichiers, que WebDriver ne sait pas
+            // produire. La capability des installeurs reste inchangée.
+            #[cfg(feature = "e2e")]
+            app.add_capability(
+                tauri::ipc::CapabilityBuilder::new("e2e")
+                    .window("main")
+                    .permission("core:event:allow-emit"),
+            )?;
+            let guard = logging::init(&folders.logs)?;
             app.manage(guard);
             let info = diagnostics::DiagnosticInfo::current();
             tracing::info!(
@@ -59,7 +69,7 @@ pub fn run() -> tauri::Result<()> {
                 "démarrage de minim"
             );
 
-            let storage = storage::open(&app.path().app_local_data_dir()?);
+            let storage = storage::open(&folders.data, folders.key_storage);
             tracing::info!(
                 available = storage.status.available,
                 reduced_protection = storage.status.reduced_protection,
@@ -117,10 +127,14 @@ pub fn run() -> tauri::Result<()> {
                 .clone()
                 .and_then(|service| start_ingestion(app.handle(), service));
             let accounts = account::provider();
+            let sessions: Arc<dyn minim_core::ports::SessionStore> = match folders.key_storage {
+                storage::KeyStorage::Keychain => Arc::new(account::KeychainSessionStore),
+                storage::KeyStorage::File => Arc::new(account::MemorySessionStore::default()),
+            };
             tracing::info!(configured = accounts.is_some(), "comptes");
             app.manage(Account(AccountService::new(
                 accounts,
-                Arc::new(account::KeychainSessionStore),
+                sessions,
                 clock.clone(),
             )));
             app.manage(Workflows(workflows));
@@ -150,7 +164,40 @@ pub fn run() -> tauri::Result<()> {
             Ok(())
         })
         .invoke_handler(commands::handler())
-        .run(tauri::generate_context!())
+        .run(context())
+}
+
+/// Contexte de l'application, généré depuis `tauri.conf.json`.
+fn context() -> tauri::Context {
+    #[cfg_attr(not(feature = "e2e"), allow(unused_mut))]
+    let mut context = tauri::generate_context!();
+    #[cfg(feature = "e2e")]
+    if let Some(extra) = std::env::var(WEBVIEW2_ARGUMENTS_VARIABLE)
+        .ok()
+        .filter(|extra| !extra.trim().is_empty())
+    {
+        for window in &mut context.config_mut().app.windows {
+            window.additional_browser_args = Some(webview2_arguments(&extra));
+        }
+    }
+    context
+}
+
+/// Variable lue par WebView2 pour ajouter des arguments à sa ligne de
+/// commande. Elle est ignorée dès que l'application fixe ses propres
+/// arguments, ce que fait Tauri : le build `e2e` la transmet donc lui-même,
+/// pour ouvrir le port de débogage auquel msedgedriver s'attache.
+#[cfg(feature = "e2e")]
+const WEBVIEW2_ARGUMENTS_VARIABLE: &str = "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS";
+
+/// Arguments par défaut de Tauri pour WebView2, suivis de `extra`.
+#[cfg(feature = "e2e")]
+fn webview2_arguments(extra: &str) -> String {
+    format!(
+        "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
+         --autoplay-policy=no-user-gesture-required {}",
+        extra.trim()
+    )
 }
 
 /// Démarre la file de traitement, puis y place les documents laissés en
@@ -202,4 +249,18 @@ fn start_ingestion(
         Err(error) => tracing::warn!(%error, "reprise des documents impossible"),
     }
     Some(queue)
+}
+
+#[cfg(all(test, feature = "e2e"))]
+mod tests {
+    use super::webview2_arguments;
+
+    #[test]
+    fn webview2_arguments_keep_the_tauri_defaults() {
+        assert_eq!(
+            webview2_arguments(" --remote-debugging-port=9223 "),
+            "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
+             --autoplay-policy=no-user-gesture-required --remote-debugging-port=9223"
+        );
+    }
 }

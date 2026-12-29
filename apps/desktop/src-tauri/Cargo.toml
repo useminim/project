@@ -11,6 +11,12 @@ publish.workspace = true
 # voir https://github.com/rust-lang/cargo/issues/8519
 name = "minim_desktop_lib"
 
+[features]
+# Build des tests de bout en bout : l'application lit `MINIM_E2E_DIR` et y
+# garde ses données, ses logs et la clé de sa base, sans toucher au trousseau
+# ni aux dossiers de l'utilisateur. Jamais activée dans les installeurs.
+e2e = []
+
 [build-dependencies]
 tauri-build.workspace = true
 

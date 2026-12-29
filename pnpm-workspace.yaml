@@ -1,2 +1,8 @@
 packages:
   - apps/*
+
+# Paquets dont les scripts d'installation ne s'exécutent pas : les tests de
+# bout en bout fournissent eux-mêmes leurs pilotes WebDriver.
+allowBuilds:
+  edgedriver: false
+  geckodriver: false

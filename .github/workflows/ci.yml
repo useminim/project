@@ -67,6 +67,80 @@ jobs:
       - name: Build frontend
         run: pnpm --filter @minim/desktop build
 
+  e2e:
+    name: End-to-end (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    # Un test bloqué ne doit pas occuper le runner pendant des heures.
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        # tauri-driver ne prend pas en charge macOS (pas de pilote WebDriver
+        # pour WKWebView) : macOS reste en recette manuelle (apps/e2e/README.md).
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v7
+
+      # Dépendances de Tauri, pilote WebDriver de WebKitGTK et écran virtuel.
+      # Le paquet du pilote s'appelle `webkitgtk-webdriver` depuis Ubuntu
+      # 26.04, `webkit2gtk-driver` avant.
+      - name: Install Tauri system dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          driver=webkitgtk-webdriver
+          apt-cache show "$driver" > /dev/null 2>&1 || driver=webkit2gtk-driver
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libxdo-dev \
+            libssl-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            "$driver" \
+            xvfb
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install Rust toolchain
+        run: rustup toolchain install
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: e2e
+
+      - uses: actions/cache@v6
+        with:
+          path: apps/desktop/src-tauri/resources/pdfium
+          key: pdfium-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/fetch-pdfium.mjs') }}
+
+      # Sous Windows, msedgedriver s'attache directement à la webview.
+      - uses: taiki-e/install-action@v2
+        if: runner.os == 'Linux'
+        with:
+          tool: tauri-driver@2.2.0
+
+      - run: pnpm install --frozen-lockfile
+
+      # msedgedriver à la version du runtime WebView2 du runner.
+      - name: Fetch msedgedriver
+        if: runner.os == 'Windows'
+        run: pnpm --filter @minim/e2e fetch:edgedriver
+
+      - run: pnpm build:e2e
+
+      - name: Run end-to-end tests
+        if: runner.os == 'Linux'
+        run: xvfb-run --auto-servernum pnpm e2e
+
+      - name: Run end-to-end tests
+        if: runner.os == 'Windows'
+        run: pnpm e2e
+
   cargo-deny:
     name: Dependency policy (cargo-deny)
     runs-on: ubuntu-latest
