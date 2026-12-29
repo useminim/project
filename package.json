@@ -9,9 +9,11 @@
   "scripts": {
     "dev": "pnpm run fetch:pdfium && pnpm --filter @minim/desktop tauri dev",
     "build": "pnpm run fetch:pdfium && pnpm --filter @minim/desktop tauri build",
+    "build:e2e": "pnpm run fetch:pdfium && pnpm --filter @minim/desktop tauri build --debug --no-bundle --features e2e",
     "test": "pnpm run fetch:pdfium && pnpm run test:js && pnpm run test:rust",
     "test:js": "pnpm -r --if-present test",
     "test:rust": "cargo test --workspace --locked",
+    "e2e": "pnpm --filter @minim/e2e e2e",
     "lint": "pnpm run fetch:pdfium && pnpm run lint:bindings && pnpm run lint:js && pnpm run lint:rust",
     "fetch:pdfium": "node scripts/fetch-pdfium.mjs",
     "lint:bindings": "node scripts/check-bindings.mjs",

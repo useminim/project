@@ -153,9 +153,19 @@ fn choose_key_provider(
     }
 }
 
+/// Où est gardée la clé de la base.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum KeyStorage {
+    /// Trousseau du système (repli sur fichier sous Linux sans Secret Service).
+    Keychain,
+    /// Fichier dans le dossier de la base : tests de bout en bout seulement,
+    /// pour ne jamais lire ni écrire le trousseau de l'utilisateur.
+    File,
+}
+
 /// Ouvre le stockage dans `directory` (dossier local de l'application).
 /// N'échoue pas : un stockage indisponible est signalé à l'interface.
-pub fn open(directory: &Path) -> Storage {
+pub fn open(directory: &Path, key_storage: KeyStorage) -> Storage {
     let unavailable = |error: &OpenError| {
         tracing::error!(%error, "stockage local indisponible");
         Storage {
@@ -168,11 +178,17 @@ pub fn open(directory: &Path) -> Storage {
         }
     };
 
-    let (keys, reduced_protection) =
-        match choose_key_provider(KeychainKeyProvider::open(), directory) {
-            Ok(choice) => choice,
-            Err(error) => return unavailable(&OpenError::Key(error)),
-        };
+    let choice = match key_storage {
+        KeyStorage::Keychain => choose_key_provider(KeychainKeyProvider::open(), directory),
+        KeyStorage::File => Ok((
+            Box::new(FileKeyProvider::new(directory.join(KEY_FILE))) as Box<dyn KeyProvider>,
+            true,
+        )),
+    };
+    let (keys, reduced_protection) = match choice {
+        Ok(choice) => choice,
+        Err(error) => return unavailable(&OpenError::Key(error)),
+    };
     match open_or_recover(&database_path(directory), keys.as_ref(), Utc::now()) {
         Ok((database, quarantined)) => Storage {
             repositories: Some(Repositories {

@@ -4,6 +4,7 @@ pub mod account;
 pub mod commands;
 pub mod diagnostics;
 pub mod error;
+pub mod folders;
 pub mod ingestion;
 pub mod keychain;
 pub mod logging;
@@ -48,8 +49,17 @@ pub fn run() -> tauri::Result<()> {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
-            let log_dir = app.path().app_log_dir()?;
-            let guard = logging::init(&log_dir)?;
+            let folders = folders::resolve(app)?;
+            // Build des tests de bout en bout seulement : la page peut émettre
+            // l'événement de dépôt de fichiers, que WebDriver ne sait pas
+            // produire. La capability des installeurs reste inchangée.
+            #[cfg(feature = "e2e")]
+            app.add_capability(
+                tauri::ipc::CapabilityBuilder::new("e2e")
+                    .window("main")
+                    .permission("core:event:allow-emit"),
+            )?;
+            let guard = logging::init(&folders.logs)?;
             app.manage(guard);
             let info = diagnostics::DiagnosticInfo::current();
             tracing::info!(
@@ -59,7 +69,7 @@ pub fn run() -> tauri::Result<()> {
                 "démarrage de minim"
             );
 
-            let storage = storage::open(&app.path().app_local_data_dir()?);
+            let storage = storage::open(&folders.data, folders.key_storage);
             tracing::info!(
                 available = storage.status.available,
                 reduced_protection = storage.status.reduced_protection,
@@ -117,10 +127,14 @@ pub fn run() -> tauri::Result<()> {
                 .clone()
                 .and_then(|service| start_ingestion(app.handle(), service));
             let accounts = account::provider();
+            let sessions: Arc<dyn minim_core::ports::SessionStore> = match folders.key_storage {
+                storage::KeyStorage::Keychain => Arc::new(account::KeychainSessionStore),
+                storage::KeyStorage::File => Arc::new(account::MemorySessionStore::default()),
+            };
             tracing::info!(configured = accounts.is_some(), "comptes");
             app.manage(Account(AccountService::new(
                 accounts,
-                Arc::new(account::KeychainSessionStore),
+                sessions,
                 clock.clone(),
             )));
             app.manage(Workflows(workflows));
