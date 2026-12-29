@@ -161,7 +161,6 @@
     "chooseFolder": "Choisir un dossier…",
     "changeFolder": "Changer de dossier…",
     "folderDialogTitle": "Choisir le dossier de destination",
-    "createFolders": "Créer le dossier s'il n'existe pas",
     "convertLabel": "Convertir en",
     "convertFormats": {
       "pdf": "PDF (pour une image)",
@@ -183,7 +182,11 @@
       "word": "Documents Word",
       "excel": "Classeurs Excel",
       "default": "Nouveau workflow"
-    }
+    },
+    "newFolder": "Nouveau sous-dossier (facultatif)",
+    "newFolderHint": "Pour ranger dans un dossier qui n'existe pas encore : minim le crée dans le dossier choisi, au moment de ranger le premier document. Exemple : Factures 2026.",
+    "newFolderInvalid": "Ce nom de dossier n'est pas valide : évitez « .. » et les caractères : * ? \" < > |",
+    "finalFolder": "Les documents iront dans : {{path}}"
   },
   "validation": {
     "unsupported_schema_version": "Ce workflow vient d'une version plus récente de minim.",

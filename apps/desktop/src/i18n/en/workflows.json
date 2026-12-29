@@ -161,7 +161,6 @@
     "chooseFolder": "Choose a folder…",
     "changeFolder": "Change folder…",
     "folderDialogTitle": "Choose the destination folder",
-    "createFolders": "Create the folder if it does not exist",
     "convertLabel": "Convert to",
     "convertFormats": {
       "pdf": "PDF (for an image)",
@@ -183,7 +182,11 @@
       "word": "Word documents",
       "excel": "Excel workbooks",
       "default": "New workflow"
-    }
+    },
+    "newFolder": "New subfolder (optional)",
+    "newFolderHint": "To file into a folder that does not exist yet: minim creates it inside the chosen folder when it files the first document. Example: Invoices 2026.",
+    "newFolderInvalid": "This folder name is not valid: avoid “..” and the characters : * ? \" < > |",
+    "finalFolder": "Documents will go to: {{path}}"
   },
   "validation": {
     "unsupported_schema_version": "This workflow comes from a newer version of minim.",

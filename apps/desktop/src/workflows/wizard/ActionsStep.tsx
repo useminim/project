@@ -140,25 +140,14 @@ function ActionEditor({
           onChange={(template) => onChange({ ...action, template })}
         />
       )}
-      {(action.type === "move" || action.type === "copy") && (
-        <>
-          <FolderPicker
-            destination={action.destination}
-            error={error}
-            onChange={(destination) => onChange({ ...action, destination })}
-          />
-          {action.type === "move" && (
-            <label className="choice__option">
-              <input
-                type="checkbox"
-                checked={action.create_folders}
-                onChange={(event) => onChange({ ...action, create_folders: event.target.checked })}
-              />{" "}
-              {t("workflows.wizard.createFolders")}
-            </label>
-          )}
-        </>
+      {action.type === "copy" && (
+        <FolderPicker
+          destination={action.destination}
+          error={error}
+          onChange={(destination) => onChange({ ...action, destination })}
+        />
       )}
+      {action.type === "move" && <MoveEditor action={action} error={error} onChange={onChange} />}
       {action.type === "convert" && (
         <ConvertEditor action={action} error={error} onChange={onChange} />
       )}
@@ -258,6 +247,101 @@ function TemplateEditor({
               ))}
       </p>
     </div>
+  );
+}
+
+/** Caractères refusés dans un nom de dossier (Windows est le plus strict). */
+const forbiddenInFolderName = /[:*?"<>|]/;
+
+/**
+ * Nouveau sous-dossier saisi par l'utilisateur : `null` s'il est invalide
+ * (« .. », caractère interdit, chemin absolu), sinon ses parties.
+ */
+export function subfolderParts(subfolder: string): string[] | null {
+  const trimmed = subfolder.trim();
+  if (trimmed === "") {
+    return [];
+  }
+  if (/^[\\/]/.test(trimmed)) {
+    return null;
+  }
+  const parts = trimmed.split(/[\\/]+/).map((part) => part.trim());
+  const valid = parts.every(
+    (part) => part !== "" && part !== "." && part !== ".." && !forbiddenInFolderName.test(part),
+  );
+  return valid ? parts : null;
+}
+
+/** `base` suivi des parties, avec le séparateur que `base` utilise déjà. */
+export function joinFolder(base: string, parts: string[]): string {
+  if (parts.length === 0 || base === "") {
+    return base;
+  }
+  const separator = base.includes("\\") ? "\\" : "/";
+  return [base.replace(/[\\/]+$/, ""), ...parts].join(separator);
+}
+
+/**
+ * Déplacer : un dossier existant, choisi avec le sélecteur du système, et
+ * au besoin un nouveau sous-dossier à son intérieur, que minim crée au moment
+ * de ranger le premier document.
+ */
+function MoveEditor({
+  action,
+  error,
+  onChange,
+}: {
+  action: Extract<Action, { type: "move" }>;
+  error?: string;
+  onChange: (action: Action) => void;
+}) {
+  const { t } = useTranslation();
+  const [base, setBase] = useState(action.destination);
+  const [subfolder, setSubfolder] = useState("");
+  const parts = subfolderParts(subfolder);
+  const update = (nextBase: string, nextSubfolder: string) => {
+    const nextParts = subfolderParts(nextSubfolder);
+    if (nextParts !== null) {
+      // Le dossier est créé s'il manque : c'est le cas d'un nouveau
+      // sous-dossier, ou d'un dossier supprimé entre-temps.
+      onChange({
+        type: "move",
+        destination: joinFolder(nextBase, nextParts),
+        create_folders: true,
+      });
+    }
+  };
+
+  return (
+    <>
+      <FolderPicker
+        destination={base}
+        error={error}
+        onChange={(chosen) => {
+          setBase(chosen);
+          update(chosen, subfolder);
+        }}
+      />
+      {base !== "" && (
+        <>
+          <TextField
+            label={t("workflows.wizard.newFolder")}
+            hint={t("workflows.wizard.newFolderHint")}
+            error={parts === null ? t("workflows.wizard.newFolderInvalid") : undefined}
+            value={subfolder}
+            onChange={(event) => {
+              setSubfolder(event.target.value);
+              update(base, event.target.value);
+            }}
+          />
+          {parts !== null && parts.length > 0 && (
+            <p className="section__help">
+              {t("workflows.wizard.finalFolder", { path: joinFolder(base, parts) })}
+            </p>
+          )}
+        </>
+      )}
+    </>
   );
 }
 
