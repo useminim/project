@@ -22,7 +22,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use chrono::{DateTime, NaiveDate, Utc};
+use jiff::{Timestamp, civil::Date};
 
 use crate::action::{Action, ConvertFormat, DEFAULT_DPI, DEFAULT_JPEG_QUALITY};
 use crate::actions::render::{RenderContext, RenderError, render_file_name};
@@ -170,11 +170,11 @@ pub struct ExecutionRequest<'a> {
     /// correspondre, et elles alimentent les modèles de nom.
     pub file: &'a FileFacts,
     /// Date de modification du fichier, dans le fuseau de l'utilisateur.
-    pub file_date: Option<NaiveDate>,
+    pub file_date: Option<Date>,
     /// Date du jour, dans le fuseau de l'utilisateur.
-    pub today: NaiveDate,
+    pub today: Date,
     /// Début de l'exécution.
-    pub started_at: DateTime<Utc>,
+    pub started_at: Timestamp,
 }
 
 /// Résultat de l'exécution d'un workflow.
@@ -322,7 +322,9 @@ fn check_file_unchanged(
     request: &ExecutionRequest<'_>,
 ) -> Result<(), FailureCode> {
     let metadata = fs.metadata(request.location)?;
-    let modified = metadata.modified.map(DateTime::<Utc>::from);
+    let modified = metadata
+        .modified
+        .and_then(|time| Timestamp::try_from(time).ok());
     let same_date = request
         .file
         .modified_at()

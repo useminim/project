@@ -42,8 +42,8 @@ impl Sandbox {
             document_id: samples::document_id(1),
             location: &self.file,
             file: &self.facts,
-            file_date: NaiveDate::from_ymd_opt(2026, 3, 16),
-            today: NaiveDate::from_ymd_opt(2026, 10, 16).unwrap(),
+            file_date: Some(jiff::civil::date(2026, 3, 16)),
+            today: jiff::civil::date(2026, 10, 16),
             started_at: samples::date(0),
         }
     }

@@ -64,7 +64,7 @@ pub async fn validate_workflow(
 #[tauri::command]
 #[must_use]
 pub fn preview_name(template: &str, sample: &str) -> NamePreview {
-    preview_file_name(template, sample, chrono::Local::now().date_naive())
+    preview_file_name(template, sample, jiff::ZonedDateTime::now().date())
 }
 
 /// Crée un workflow, placé après les autres.

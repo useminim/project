@@ -6,7 +6,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use rusqlite::{Connection, ErrorCode};
 use rusqlite_migration::{M, Migrations, SchemaVersion};
 use thiserror::Error;
@@ -261,8 +261,11 @@ pub struct Quarantined {
 /// # Erreurs
 ///
 /// Renvoie une erreur si le fichier ne peut pas être renommé.
-pub fn quarantine(path: &Path, now: DateTime<Utc>) -> io::Result<PathBuf> {
-    let target = sibling(path, &format!("illisible-{}", now.format("%Y%m%dT%H%M%SZ")));
+pub fn quarantine(path: &Path, now: Timestamp) -> io::Result<PathBuf> {
+    let target = sibling(
+        path,
+        &format!("illisible-{}", now.strftime("%Y%m%dT%H%M%SZ")),
+    );
     fs::rename(path, &target)?;
     for suffix in ["-wal", "-shm"] {
         let mut companion = path.as_os_str().to_os_string();
@@ -289,7 +292,7 @@ pub fn quarantine(path: &Path, now: DateTime<Utc>) -> io::Result<PathBuf> {
 pub fn open_or_recover(
     path: &Path,
     keys: &dyn KeyProvider,
-    now: DateTime<Utc>,
+    now: Timestamp,
 ) -> Result<(Database, Option<Quarantined>), OpenError> {
     let existing = path.exists();
     let Some(key) = keys.load().map_err(OpenError::Key)? else {
@@ -321,7 +324,7 @@ pub fn open_or_recover(
 fn set_aside(
     path: &Path,
     reason: QuarantineReason,
-    now: DateTime<Utc>,
+    now: Timestamp,
 ) -> Result<Quarantined, OpenError> {
     let moved_to = quarantine(path, now).map_err(OpenError::Io)?;
     tracing::warn!(

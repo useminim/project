@@ -9,7 +9,7 @@ use std::io;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use thiserror::Error;
 
 use crate::redacted::Redacted;
@@ -23,7 +23,7 @@ pub struct CapturedJob {
     /// nom du document.
     pub title: Option<Redacted<String>>,
     /// Date de réception.
-    pub received_at: DateTime<Utc>,
+    pub received_at: Timestamp,
 }
 
 /// Reçoit les impressions capturées.

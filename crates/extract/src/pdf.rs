@@ -6,7 +6,9 @@
 
 use std::time::Duration;
 
-use chrono::{DateTime, FixedOffset, NaiveDate, TimeZone as _, Utc};
+use jiff::Timestamp;
+use jiff::civil::{Date, Time};
+use jiff::tz::Offset;
 use minim_core::Redacted;
 use minim_core::ports::{
     ConvertError, DocumentKind, DocumentMetadata, DocumentReader, Page, PageText, RawDocument,
@@ -232,20 +234,21 @@ fn fractions(rect: &PdfRect, width: f32, height: f32) -> Rect {
 
 /// Lit une date PDF : `D:AAAAMMJJHHmmSS` suivi de `Z` ou d'un décalage
 /// `+HH'mm'`, les composantes finales étant facultatives.
-fn parse_pdf_date(text: &str) -> Option<DateTime<Utc>> {
+fn parse_pdf_date(text: &str) -> Option<Timestamp> {
     let text = text.strip_prefix("D:").unwrap_or(text);
     let digits: String = text.chars().take_while(char::is_ascii_digit).collect();
     if digits.len() < 4 {
         return None;
     }
-    let part = |range: std::ops::Range<usize>, default: u32| {
+    let part = |range: std::ops::Range<usize>, default: i8| {
         digits
             .get(range)
             .map_or(Some(default), |value| value.parse().ok())
     };
-    let year: i32 = digits.get(0..4)?.parse().ok()?;
-    let date = NaiveDate::from_ymd_opt(year, part(4..6, 1)?, part(6..8, 1)?)?;
-    let time = date.and_hms_opt(part(8..10, 0)?, part(10..12, 0)?, part(12..14, 0)?)?;
+    let year: i16 = digits.get(0..4)?.parse().ok()?;
+    let date = Date::new(year, part(4..6, 1)?, part(6..8, 1)?).ok()?;
+    let time =
+        date.to_datetime(Time::new(part(8..10, 0)?, part(10..12, 0)?, part(12..14, 0)?, 0).ok()?);
 
     let zone = &text[digits.len()..];
     let offset_seconds = match zone.chars().next() {
@@ -262,22 +265,18 @@ fn parse_pdf_date(text: &str) -> Option<DateTime<Utc>> {
         }
         _ => 0,
     };
-    FixedOffset::east_opt(offset_seconds)?
-        .from_local_datetime(&time)
-        .single()
-        .map(|date| date.with_timezone(&Utc))
+    Offset::from_seconds(offset_seconds)
+        .ok()?
+        .to_timestamp(time)
+        .ok()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn utc(text: &str) -> Option<DateTime<Utc>> {
-        Some(
-            DateTime::parse_from_rfc3339(text)
-                .unwrap()
-                .with_timezone(&Utc),
-        )
+    fn utc(text: &str) -> Option<Timestamp> {
+        Some(text.parse().unwrap())
     }
 
     #[test]

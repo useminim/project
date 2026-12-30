@@ -63,7 +63,10 @@ async fn signs_in_with_the_project_key() {
 
     assert_eq!(session.user.email, "alice@example.com");
     assert_eq!(session.access_token.expose(), "access-1");
-    let remaining = (session.expires_at - chrono::Utc::now()).num_seconds();
+    let remaining = session
+        .expires_at
+        .duration_since(jiff::Timestamp::now())
+        .as_secs();
     assert!((3590..=3600).contains(&remaining), "{remaining}");
 }
 

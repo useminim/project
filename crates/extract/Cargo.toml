@@ -13,7 +13,7 @@ name = "minim-pdf-worker"
 path = "src/bin/minim-pdf-worker.rs"
 
 [dependencies]
-chrono.workspace = true
+jiff.workspace = true
 image.workspace = true
 minim-core.workspace = true
 pdfium-render.workspace = true

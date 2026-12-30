@@ -1,7 +1,7 @@
 //! Aperçu d'un modèle de nom sur un nom de fichier d'exemple, pour le wizard :
 //! même rendu et même assainissement que l'action `rename`.
 
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use serde::Serialize;
 
 use crate::actions::render::{RenderContext, RenderError, render_file_name};
@@ -40,7 +40,7 @@ pub enum NamePreview {
 /// Nom que recevrait un fichier nommé `sample` avec le modèle `template`. La
 /// date du fichier est supposée être `today`.
 #[must_use]
-pub fn preview_file_name(template: &str, sample: &str, today: NaiveDate) -> NamePreview {
+pub fn preview_file_name(template: &str, sample: &str, today: Date) -> NamePreview {
     let Ok(template) = Template::parse(template) else {
         return NamePreview::InvalidTemplate;
     };
@@ -67,11 +67,7 @@ mod tests {
     use super::*;
 
     fn preview(template: &str, sample: &str) -> NamePreview {
-        preview_file_name(
-            template,
-            sample,
-            NaiveDate::from_ymd_opt(2026, 10, 30).unwrap(),
-        )
+        preview_file_name(template, sample, jiff::civil::date(2026, 10, 30))
     }
 
     fn name(value: &str) -> NamePreview {

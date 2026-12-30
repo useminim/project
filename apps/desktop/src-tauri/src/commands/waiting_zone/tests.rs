@@ -40,7 +40,7 @@ fn app(
         Arc::new(FakeConverter::default()),
         clock,
         ids,
-        Arc::new(|date: chrono::DateTime<chrono::Utc>| date.date_naive()),
+        Arc::new(|date: jiff::Timestamp| date.to_zoned_datetime(jiff::tz::TimeZone::UTC).date()),
     );
     let (app, window) = mock_app(
         mock_builder()

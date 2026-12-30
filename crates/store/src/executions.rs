@@ -1,6 +1,6 @@
 //! Dépôt du journal des exécutions.
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use minim_core::ports::{ExecutionLogQuery, ExecutionLogRepository, StoreError};
 use minim_core::{DocumentId, ExecutionLog, ExecutionStatus, RunId};
 use rusqlite::{ErrorCode, OptionalExtension as _, ToSql, params};
@@ -81,7 +81,7 @@ impl ExecutionLogRepository for SqliteExecutionLogRepository {
         Ok(found.pop())
     }
 
-    fn mark_undone(&self, id: RunId, at: DateTime<Utc>) -> Result<bool, StoreError> {
+    fn mark_undone(&self, id: RunId, at: Timestamp) -> Result<bool, StoreError> {
         let mut connection = self.database.lock();
         let transaction = connection.transaction().map_err(unavailable)?;
         let body: Option<String> = transaction
@@ -145,7 +145,7 @@ impl ExecutionLogRepository for SqliteExecutionLogRepository {
         )
     }
 
-    fn purge_before(&self, cutoff: DateTime<Utc>) -> Result<usize, StoreError> {
+    fn purge_before(&self, cutoff: Timestamp) -> Result<usize, StoreError> {
         self.database
             .lock()
             .execute(

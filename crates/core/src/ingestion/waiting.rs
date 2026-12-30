@@ -3,7 +3,7 @@
 
 use std::io;
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde::Serialize;
 
 use super::{IngestionError, IngestionService};
@@ -27,7 +27,8 @@ pub struct WaitingItem {
     /// Pourquoi il attend.
     pub reason: WaitingReason,
     /// Depuis quand.
-    pub entered_at: DateTime<Utc>,
+    #[cfg_attr(feature = "ts", ts(type = "string"))]
+    pub entered_at: Timestamp,
     /// Le fichier est toujours à son emplacement. Sinon, seule sa copie
     /// chiffrée reste : il peut être retiré de la liste, pas traité.
     pub file_present: bool,
@@ -62,7 +63,8 @@ pub struct OriginalProcessing {
     /// Workflow qui l'a traité.
     pub workflow_id: WorkflowId,
     /// Quand.
-    pub processed_at: DateTime<Utc>,
+    #[cfg_attr(feature = "ts", ts(type = "string"))]
+    pub processed_at: Timestamp,
 }
 
 /// Aperçu d'un document : une image de sa première page.

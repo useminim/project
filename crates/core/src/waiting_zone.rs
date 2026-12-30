@@ -1,7 +1,7 @@
 //! Zone d'attente : les documents qui attendent une décision de
 //! l'utilisateur.
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use crate::id::{DocumentId, RunId, WorkflowId};
@@ -46,7 +46,8 @@ pub struct WaitingEntry {
     /// Raison de l'attente.
     pub reason: WaitingReason,
     /// Date d'entrée en zone d'attente.
-    pub entered_at: DateTime<Utc>,
+    #[cfg_attr(feature = "ts", ts(type = "string"))]
+    pub entered_at: Timestamp,
 }
 
 #[cfg(test)]

@@ -5,7 +5,7 @@
 //! enveloppés dans [`Redacted`] : ils n'apparaissent jamais dans un `Debug`
 //! ni dans un log.
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use thiserror::Error;
 
 use crate::ports::sync::BoxFuture;
@@ -30,7 +30,7 @@ pub struct Session {
     /// Jeton de rafraîchissement, à usage unique.
     pub refresh_token: Redacted<String>,
     /// Expiration du jeton d'accès.
-    pub expires_at: DateTime<Utc>,
+    pub expires_at: Timestamp,
 }
 
 /// Résultat d'une inscription.

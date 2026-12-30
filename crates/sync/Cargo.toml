@@ -7,7 +7,7 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
-chrono.workspace = true
+jiff.workspace = true
 minim-core.workspace = true
 minim-shared.workspace = true
 reqwest.workspace = true
