@@ -1,8 +1,8 @@
 # Mises à jour des dépendances, regroupées pour limiter le nombre de PR.
 #
-# - Une PR par semaine et par écosystème pour les mises à jour mineures et
-#   correctives ; les mises à jour majeures restent des PR individuelles, à
-#   examiner une par une.
+# - Une PR par mois et par écosystème, mises à jour majeures comprises : la
+#   CI dit si elles passent ; une majeure qui casse se sort du groupe (ou
+#   s'ignore avec `@dependabot ignore this major version`).
 # - Tauri a son propre groupe dans Cargo et dans npm, le même jour : la CLI
 #   Tauri refuse de démarrer si la crate `tauri` et `@tauri-apps/api` n'ont pas
 #   la même version mineure, donc les deux PR Tauri se mergent ensemble.
@@ -14,8 +14,7 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
     groups:
       github-actions:
         patterns: ["*"]
@@ -23,23 +22,19 @@ updates:
   - package-ecosystem: cargo
     directory: /
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
     groups:
       tauri:
         patterns: ["tauri", "tauri-*"]
-      rust-minor-and-patch:
+      rust:
         patterns: ["*"]
-        update-types: ["minor", "patch"]
 
   - package-ecosystem: npm
     directory: /
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
     groups:
       tauri:
         patterns: ["@tauri-apps/*"]
-      js-minor-and-patch:
+      js:
         patterns: ["*"]
-        update-types: ["minor", "patch"]
