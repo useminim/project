@@ -99,11 +99,26 @@ async function stop(child: ChildProcess): Promise<void> {
       killer.once("exit", () => done());
       killer.once("error", () => done());
     });
-  } else {
-    child.kill();
+    await Promise.race([exited, new Promise((wait) => setTimeout(wait, 5_000))]);
+  } else if (child.pid !== undefined) {
+    // Ailleurs, le processus a été lancé dans son propre groupe (`detached`) :
+    // tout le groupe est arrêté, application et WebKitWebDriver lancés par
+    // tauri-driver compris. Sinon ces descendants gardent la sortie des tests
+    // ouverte et le lanceur de tests ne se termine jamais.
+    signalGroup(child.pid, "SIGTERM");
+    await Promise.race([exited, new Promise((wait) => setTimeout(wait, 5_000))]);
+    signalGroup(child.pid, "SIGKILL");
   }
-  await Promise.race([exited, new Promise((wait) => setTimeout(wait, 5_000))]);
   child.unref();
+}
+
+/** Envoie `signal` au groupe de processus `group` ; un groupe déjà vide est ignoré. */
+function signalGroup(group: number, signal: NodeJS.Signals): void {
+  try {
+    process.kill(-group, signal);
+  } catch {
+    // Plus aucun processus dans le groupe.
+  }
 }
 
 /** Arrête tous les processus lancés par les tests. */
@@ -136,6 +151,8 @@ async function startWithTauriDriver(root: string, processes: ChildProcess[]): Pr
   const driver = spawn(process.env.TAURI_DRIVER ?? "tauri-driver", ["--port", String(driverPort)], {
     env: appEnvironment(root),
     stdio: ["ignore", "inherit", "inherit"],
+    // Groupe de processus à part, arrêté en entier par `stop`.
+    detached: true,
   });
   processes.push(driver);
   await waitForPort(driverPort, 30_000);
