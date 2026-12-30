@@ -40,7 +40,7 @@ fn app() -> (
         Arc::new(FakeConverter::default()),
         clock.clone(),
         ids.clone(),
-        Arc::new(|date: chrono::DateTime<chrono::Utc>| date.date_naive()),
+        Arc::new(|date: jiff::Timestamp| date.to_zoned_datetime(jiff::tz::TimeZone::UTC).date()),
     );
     let history = HistoryService::new(
         logs,

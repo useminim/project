@@ -247,7 +247,7 @@ impl WorkflowService {
 
 #[cfg(test)]
 mod tests {
-    use chrono::Duration;
+    use jiff::SignedDuration;
     use serde_json::json;
 
     use super::*;
@@ -333,7 +333,7 @@ mod tests {
     fn updates_a_workflow_at_the_expected_version() {
         let Fixture { service, clock } = fixture();
         let created = service.create(draft("Factures")).unwrap();
-        clock.advance(Duration::minutes(5));
+        clock.advance(SignedDuration::from_mins(5));
 
         let updated = service
             .update(created.id, 1, draft("Factures fournisseurs"))

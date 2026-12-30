@@ -4,7 +4,7 @@
 //! l'interface. Leur comportement attendu est décrit par les tests de contrat
 //! de `testing::contracts`, que toute implémentation doit passer.
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use thiserror::Error;
 
 use crate::document::{Document, DocumentStatus};
@@ -110,7 +110,7 @@ pub trait WorkflowRepository: Send + Sync {
     /// Renvoie [`StoreError::InvalidOrder`] si `ordered` ne contient pas
     /// exactement une fois chaque workflow existant ; rien n'est alors
     /// modifié.
-    fn reorder(&self, ordered: &[WorkflowId], updated_at: DateTime<Utc>) -> Result<(), StoreError>;
+    fn reorder(&self, ordered: &[WorkflowId], updated_at: Timestamp) -> Result<(), StoreError>;
 }
 
 /// Écart entre deux priorités consécutives après un réordonnancement, pour
@@ -128,9 +128,11 @@ pub struct ExecutionLogQuery {
     /// Uniquement les exécutions de ce statut.
     pub status: Option<ExecutionStatus>,
     /// Uniquement les exécutions commencées à cette date ou après.
-    pub started_from: Option<DateTime<Utc>>,
+    #[cfg_attr(feature = "ts", ts(type = "string | null"))]
+    pub started_from: Option<Timestamp>,
     /// Uniquement les exécutions commencées avant cette date (exclue).
-    pub started_before: Option<DateTime<Utc>>,
+    #[cfg_attr(feature = "ts", ts(type = "string | null"))]
+    pub started_before: Option<Timestamp>,
     /// Nombre maximal de résultats.
     #[cfg_attr(feature = "ts", ts(type = "number"))]
     pub limit: usize,
@@ -177,7 +179,7 @@ pub trait ExecutionLogRepository: Send + Sync {
     /// # Erreurs
     ///
     /// Renvoie une erreur si le stockage échoue.
-    fn mark_undone(&self, id: RunId, at: DateTime<Utc>) -> Result<bool, StoreError>;
+    fn mark_undone(&self, id: RunId, at: Timestamp) -> Result<bool, StoreError>;
 
     /// Renvoie au plus `limit` exécutions, de la plus récente à la plus
     /// ancienne (date de début, puis identifiant).
@@ -209,7 +211,7 @@ pub trait ExecutionLogRepository: Send + Sync {
     /// # Erreurs
     ///
     /// Renvoie une erreur si le stockage échoue.
-    fn purge_before(&self, cutoff: DateTime<Utc>) -> Result<usize, StoreError>;
+    fn purge_before(&self, cutoff: Timestamp) -> Result<usize, StoreError>;
 }
 
 /// Documents reçus par minim.

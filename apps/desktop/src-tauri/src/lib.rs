@@ -91,10 +91,9 @@ pub fn run() -> tauri::Result<()> {
                     ids.clone(),
                 )
             });
-            let local_date: minim_core::trial::LocalDate =
-                Arc::new(|date: chrono::DateTime<chrono::Utc>| {
-                    date.with_timezone(&chrono::Local).date_naive()
-                });
+            let local_date: minim_core::trial::LocalDate = Arc::new(|date: jiff::Timestamp| {
+                date.to_zoned_datetime(jiff::tz::TimeZone::system()).date()
+            });
             let trials = storage.repositories.as_ref().zip(workflows.clone()).map(
                 |(repositories, workflows)| {
                     TrialService::new(

@@ -8,7 +8,7 @@
 
 use std::io::{self, Read, Write};
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use minim_core::Redacted;
 use minim_core::ports::{
     ConvertError, DocumentKind, DocumentMetadata, ImageFormat, Page, PageText, RawDocument,
@@ -122,8 +122,8 @@ impl Writer {
             write(self, value);
         }
     }
-    fn date(&mut self, value: Option<DateTime<Utc>>) {
-        self.option(value, |w, date| w.i64(date.timestamp_millis()));
+    fn date(&mut self, value: Option<Timestamp>) {
+        self.option(value, |w, date| w.i64(date.as_millisecond()));
     }
     fn kind(&mut self, kind: DocumentKind) {
         self.u8(match kind {
@@ -195,8 +195,8 @@ impl Reader<'_> {
             Ok(None)
         }
     }
-    fn date(&mut self) -> Result<Option<DateTime<Utc>>, Malformed> {
-        self.option(|r| DateTime::from_timestamp_millis(r.i64()?).ok_or(Malformed))
+    fn date(&mut self) -> Result<Option<Timestamp>, Malformed> {
+        self.option(|r| Timestamp::from_millisecond(r.i64()?).map_err(|_| Malformed))
     }
     fn kind(&mut self) -> Result<DocumentKind, Malformed> {
         Ok(match self.u8()? {
@@ -497,7 +497,7 @@ mod tests {
             metadata: DocumentMetadata {
                 title: Some(Redacted::new("Facture".to_owned())),
                 author: None,
-                created_at: DateTime::from_timestamp_millis(1_760_000_000_123),
+                created_at: Timestamp::from_millisecond(1_760_000_000_123).ok(),
                 modified_at: None,
                 producer: Some("Skia/PDF".to_owned()),
                 restricted: true,

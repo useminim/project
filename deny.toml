@@ -16,13 +16,7 @@ targets = [
 # directes du workspace : les dépendances transitives (ex. la pile GTK de Tauri
 # sous Linux) sont hors de notre contrôle.
 unmaintained = "workspace"
-ignore = [
-  # chrono n'est plus maintenu et aucune version de remplacement n'existe.
-  # Ce n'est pas une faille ; son remplacement (dates du modèle de données,
-  # expiration des sessions) est suivi dans une issue. À retirer dès que
-  # chrono a quitté le workspace.
-  { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained, no fix available; replacement tracked in an issue" },
-]
+ignore = []
 
 [licenses]
 # minim est un logiciel propriétaire : licences permissives uniquement, plus

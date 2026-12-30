@@ -8,7 +8,7 @@
 
 use std::sync::LazyLock;
 
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use regex::Regex;
 use thiserror::Error;
 
@@ -87,7 +87,7 @@ impl DateFormat {
     }
 
     /// Première date valide de ce format dans `text`, avec sa position.
-    fn find(&self, text: &str) -> Option<(usize, NaiveDate)> {
+    fn find(&self, text: &str) -> Option<(usize, Date)> {
         // Recherche par décalage : un séparateur consommé par une
         // correspondance invalide ne doit pas masquer une date qui suit.
         let mut start = 0;
@@ -101,7 +101,7 @@ impl DateFormat {
         None
     }
 
-    fn date(&self, captures: &regex::Captures<'_>) -> Option<NaiveDate> {
+    fn date(&self, captures: &regex::Captures<'_>) -> Option<Date> {
         let (mut year, mut month, mut day) = (0, 0, 0);
         for (index, part) in self.order.iter().enumerate() {
             let value: u32 = captures.get(index + 1)?.as_str().parse().ok()?;
@@ -113,9 +113,20 @@ impl DateFormat {
         }
         YEARS
             .contains(&year)
-            .then(|| NaiveDate::from_ymd_opt(year, month, day))
+            .then(|| ymd(year, month, day))
             .flatten()
     }
+}
+
+/// Date du calendrier, ou `None` si elle n'existe pas (31 avril, 29 février
+/// d'une année non bissextile…).
+fn ymd(year: i32, month: u32, day: u32) -> Option<Date> {
+    Date::new(
+        i16::try_from(year).ok()?,
+        i8::try_from(month).ok()?,
+        i8::try_from(day).ok()?,
+    )
+    .ok()
 }
 
 fn next_char_boundary(text: &str, index: usize) -> usize {
@@ -135,7 +146,7 @@ static DEFAULTS: LazyLock<Vec<DateFormat>> = LazyLock::new(|| {
 /// Première date trouvée dans `text` avec les formats par défaut : la plus à
 /// gauche, et à position égale celle du premier format de la liste.
 #[must_use]
-pub fn find_date(text: &str) -> Option<NaiveDate> {
+pub fn find_date(text: &str) -> Option<Date> {
     DEFAULTS
         .iter()
         .filter_map(|format| format.find(text))
@@ -145,7 +156,7 @@ pub fn find_date(text: &str) -> Option<NaiveDate> {
 
 /// Première date trouvée dans `text` avec un format donné.
 #[must_use]
-pub fn find_date_with(text: &str, format: &DateFormat) -> Option<NaiveDate> {
+pub fn find_date_with(text: &str, format: &DateFormat) -> Option<Date> {
     format.find(text).map(|(_, date)| date)
 }
 
@@ -153,8 +164,8 @@ pub fn find_date_with(text: &str, format: &DateFormat) -> Option<NaiveDate> {
 mod tests {
     use super::*;
 
-    fn date(year: i32, month: u32, day: u32) -> Option<NaiveDate> {
-        NaiveDate::from_ymd_opt(year, month, day)
+    fn date(year: i32, month: u32, day: u32) -> Option<Date> {
+        ymd(year, month, day)
     }
 
     #[test]

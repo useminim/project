@@ -1,6 +1,6 @@
 use std::fs;
 
-use chrono::{DateTime, Utc};
+use jiff::{SignedDuration, Timestamp};
 use serde_json::json;
 
 use super::*;
@@ -42,7 +42,7 @@ fn fixture() -> Fixture {
         Arc::new(FakeConverter::default()),
         clock.clone(),
         ids.clone(),
-        Arc::new(|date: DateTime<Utc>| date.date_naive()),
+        Arc::new(|date: Timestamp| date.to_zoned_datetime(jiff::tz::TimeZone::UTC).date()),
     );
     let history = HistoryService::new(
         logs.clone(),
@@ -274,7 +274,7 @@ fn keeps_the_journal_for_the_chosen_duration() {
             .append(&samples::execution_log(
                 samples::run_id(n),
                 samples::document_id(n),
-                samples::date(0) - Duration::days(days_ago),
+                samples::date(0) - SignedDuration::from_hours(24 * days_ago),
             ))
             .unwrap();
     }

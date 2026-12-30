@@ -8,7 +8,7 @@
 use std::fmt;
 use std::path::PathBuf;
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
@@ -109,7 +109,7 @@ pub struct Document {
     /// Provenance.
     pub origin: DocumentOrigin,
     /// Date de réception.
-    pub received_at: DateTime<Utc>,
+    pub received_at: Timestamp,
     /// Avancement du traitement.
     pub status: DocumentStatus,
 }
@@ -210,7 +210,8 @@ pub struct DocumentSummary {
     /// Provenance.
     pub origin: DocumentOrigin,
     /// Date de réception.
-    pub received_at: DateTime<Utc>,
+    #[cfg_attr(feature = "ts", ts(type = "string"))]
+    pub received_at: Timestamp,
     /// Avancement du traitement.
     pub status: DocumentStatus,
 }

@@ -21,7 +21,7 @@ e2e = []
 tauri-build.workspace = true
 
 [dependencies]
-chrono.workspace = true
+jiff.workspace = true
 keyring-core.workspace = true
 minim-core.workspace = true
 minim-extract.workspace = true

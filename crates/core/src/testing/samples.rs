@@ -7,7 +7,7 @@
 
 use std::path::PathBuf;
 
-use chrono::{DateTime, Duration, Utc};
+use jiff::{SignedDuration, Timestamp};
 use ulid::Ulid;
 
 use crate::action::{Action, ActionKind};
@@ -24,8 +24,8 @@ use crate::workflow::{CURRENT_SCHEMA_VERSION, Owner, Workflow};
 /// Date de référence des tests (1er octobre 2026, 10 h UTC), décalée de
 /// `minutes`.
 #[must_use]
-pub fn date(minutes: i64) -> DateTime<Utc> {
-    DateTime::<Utc>::from_timestamp(1_790_848_800, 0).unwrap() + Duration::minutes(minutes)
+pub fn date(minutes: i64) -> Timestamp {
+    Timestamp::from_second(1_790_848_800).unwrap() + SignedDuration::from_mins(minutes)
 }
 
 /// Identifiant de workflow dont l'ULID vaut `n`.
@@ -73,7 +73,7 @@ pub fn document(id: DocumentId, n: u8) -> Document {
 /// Document sans workflow correspondant, entré en zone d'attente à
 /// `entered_at`.
 #[must_use]
-pub const fn waiting_entry(document_id: DocumentId, entered_at: DateTime<Utc>) -> WaitingEntry {
+pub const fn waiting_entry(document_id: DocumentId, entered_at: Timestamp) -> WaitingEntry {
     WaitingEntry {
         document_id,
         reason: WaitingReason::NoMatch,
@@ -111,11 +111,7 @@ pub fn workflow(id: WorkflowId, priority: u32) -> Workflow {
 
 /// Exécution réussie d'un workflow sur un document, commencée à `started_at`.
 #[must_use]
-pub fn execution_log(
-    id: RunId,
-    document_id: DocumentId,
-    started_at: DateTime<Utc>,
-) -> ExecutionLog {
+pub fn execution_log(id: RunId, document_id: DocumentId, started_at: Timestamp) -> ExecutionLog {
     ExecutionLog {
         id,
         document_id,
@@ -145,6 +141,6 @@ mod tests {
 
     #[test]
     fn starts_on_the_reference_date() {
-        assert_eq!(date(0).to_rfc3339(), "2026-10-01T10:00:00+00:00");
+        assert_eq!(date(0).to_string(), "2026-10-01T10:00:00Z");
     }
 }

@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use minim_core::Redacted;
 use minim_core::ports::{AuthProvider, AuthUser, Session, SessionStore, SessionStoreError};
 use minim_sync::{SupabaseAuth, SupabaseConfig};
@@ -88,7 +88,7 @@ struct StoredSession {
     email: String,
     access_token: String,
     refresh_token: String,
-    expires_at: DateTime<Utc>,
+    expires_at: Timestamp,
 }
 
 /// Session gardée dans le trousseau du système, jamais dans la base ni dans

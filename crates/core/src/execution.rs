@@ -4,7 +4,7 @@
 use std::fmt;
 use std::path::PathBuf;
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use crate::action::ActionKind;
@@ -31,11 +31,13 @@ pub struct ExecutionLog {
     /// Message d'erreur si l'exécution a échoué.
     pub error: Option<String>,
     /// Début de l'exécution.
-    pub started_at: DateTime<Utc>,
+    #[cfg_attr(feature = "ts", ts(type = "string"))]
+    pub started_at: Timestamp,
     /// Annulation de l'exécution depuis l'historique, si elle a été annulée.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
-    pub undone_at: Option<DateTime<Utc>>,
+    #[cfg_attr(feature = "ts", ts(type = "string"))]
+    pub undone_at: Option<Timestamp>,
 }
 
 /// Résultat global d'une exécution.

@@ -7,7 +7,7 @@
 
 use std::path::PathBuf;
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use minim_core::{
     Action, Condition, ConvertFormat, ExportFormat, FieldName, MatchMode, OrganizationId, Owner,
     ProfileId, Template, Trigger, TriggerSource, UserId, Workflow, WorkflowId,
@@ -40,9 +40,9 @@ fn threshold() -> impl Strategy<Value = f64> {
     (0_u32..=1000).prop_map(|n| f64::from(n) / 1000.0)
 }
 
-fn date() -> impl Strategy<Value = DateTime<Utc>> {
-    (0_i64..4_102_444_800, 0_u32..1_000_000_000)
-        .prop_map(|(seconds, nanos)| DateTime::from_timestamp(seconds, nanos).unwrap())
+fn date() -> impl Strategy<Value = Timestamp> {
+    (0_i64..4_102_444_800, 0_i32..1_000_000_000)
+        .prop_map(|(seconds, nanos)| Timestamp::new(seconds, nanos).unwrap())
 }
 
 fn match_mode() -> impl Strategy<Value = MatchMode> {
@@ -177,4 +177,23 @@ proptest! {
 
         prop_assert_eq!(parsed, workflow);
     }
+}
+
+/// Dates écrites par les versions précédentes de minim (bibliothèque chrono) :
+/// décalage `Z` ou `+00:00`, fraction de seconde à 3, 6 ou 9 chiffres. Elles
+/// doivent toujours se relire, au même instant.
+#[test]
+fn reads_dates_written_by_earlier_versions() {
+    let expected = Timestamp::new(1_790_848_800, 120_000_000).unwrap();
+    for written in [
+        "\"2026-10-01T10:00:00.120Z\"",
+        "\"2026-10-01T10:00:00.120000Z\"",
+        "\"2026-10-01T10:00:00.120000000+00:00\"",
+        "\"2026-10-01T12:00:00.120+02:00\"",
+    ] {
+        let read: Timestamp = serde_json::from_str(written).unwrap();
+        assert_eq!(read, expected, "{written}");
+    }
+    let whole: Timestamp = serde_json::from_str("\"2026-10-01T10:00:00Z\"").unwrap();
+    assert_eq!(whole, Timestamp::from_second(1_790_848_800).unwrap());
 }

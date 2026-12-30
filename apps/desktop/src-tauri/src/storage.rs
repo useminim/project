@@ -8,7 +8,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use chrono::Utc;
+use jiff::Timestamp;
 use minim_core::ports::{
     DocumentCopies, DocumentRepository, ExecutionLogRepository, SettingsRepository,
     WaitingZoneRepository, WorkflowRepository,
@@ -189,7 +189,7 @@ pub fn open(directory: &Path, key_storage: KeyStorage) -> Storage {
         Ok(choice) => choice,
         Err(error) => return unavailable(&OpenError::Key(error)),
     };
-    match open_or_recover(&database_path(directory), keys.as_ref(), Utc::now()) {
+    match open_or_recover(&database_path(directory), keys.as_ref(), Timestamp::now()) {
         Ok((database, quarantined)) => Storage {
             repositories: Some(Repositories {
                 workflows: Arc::new(database.workflows()),
