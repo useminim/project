@@ -72,7 +72,9 @@ mod tests {
             Arc::new(FakeConverter::default()),
             Arc::new(SystemClock),
             Arc::new(SequentialIds::default()),
-            Arc::new(|date: chrono::DateTime<chrono::Utc>| date.date_naive()),
+            Arc::new(|date: jiff::Timestamp| {
+                date.to_zoned_datetime(jiff::tz::TimeZone::UTC).date()
+            }),
         );
         let (_app, window) = mock_app(
             mock_builder()

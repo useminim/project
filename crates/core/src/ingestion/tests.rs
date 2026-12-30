@@ -3,7 +3,7 @@ use std::io;
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde_json::json;
 
 use super::*;
@@ -52,7 +52,7 @@ fn fixture_with(fs: Arc<dyn FileSystem>) -> Fixture {
         Arc::new(FakeConverter::default()),
         clock,
         ids,
-        Arc::new(|date: DateTime<Utc>| date.date_naive()),
+        Arc::new(|date: Timestamp| date.to_zoned_datetime(jiff::tz::TimeZone::UTC).date()),
     );
     Fixture {
         ingestion,

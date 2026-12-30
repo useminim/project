@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use minim_core::ports::{PRIORITY_STEP, StoreError, WorkflowRepository};
 use minim_core::{Workflow, WorkflowId};
 use rusqlite::{OptionalExtension as _, Transaction, params};
@@ -129,7 +129,7 @@ impl WorkflowRepository for SqliteWorkflowRepository {
         Ok(true)
     }
 
-    fn reorder(&self, ordered: &[WorkflowId], updated_at: DateTime<Utc>) -> Result<(), StoreError> {
+    fn reorder(&self, ordered: &[WorkflowId], updated_at: Timestamp) -> Result<(), StoreError> {
         let mut connection = self.database.lock();
         let transaction = connection.transaction().map_err(unavailable)?;
         let mut live: BTreeMap<String, Workflow> = BTreeMap::new();

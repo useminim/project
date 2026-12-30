@@ -1,14 +1,13 @@
 //! Dates enregistrées dans les colonnes de tri.
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use minim_core::ports::StoreError;
 
 use crate::errors::corrupted;
 
 /// Date en nanosecondes depuis l'époque Unix, pour trier et filtrer.
-pub(crate) fn nanos(date: DateTime<Utc>) -> Result<i64, StoreError> {
-    date.timestamp_nanos_opt()
-        .ok_or_else(|| corrupted(DateOutOfRange))
+pub(crate) fn nanos(date: Timestamp) -> Result<i64, StoreError> {
+    i64::try_from(date.as_nanosecond()).map_err(|_| corrupted(DateOutOfRange))
 }
 
 #[derive(Debug, thiserror::Error)]

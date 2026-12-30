@@ -1,7 +1,7 @@
 //! Horloge et génération d'identifiants, remplaçables dans les tests pour
 //! obtenir des résultats déterministes.
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use ulid::Ulid;
 
 use crate::id::{DocumentId, RunId, WorkflowId};
@@ -9,7 +9,7 @@ use crate::id::{DocumentId, RunId, WorkflowId};
 /// Source de l'heure courante.
 pub trait Clock: Send + Sync {
     /// Heure courante, en UTC.
-    fn now(&self) -> DateTime<Utc>;
+    fn now(&self) -> Timestamp;
 }
 
 /// Horloge du système.
@@ -17,8 +17,8 @@ pub trait Clock: Send + Sync {
 pub struct SystemClock;
 
 impl Clock for SystemClock {
-    fn now(&self) -> DateTime<Utc> {
-        Utc::now()
+    fn now(&self) -> Timestamp {
+        Timestamp::now()
     }
 }
 
@@ -67,7 +67,7 @@ mod tests {
 
     #[test]
     fn reads_the_system_clock() {
-        let before = Utc::now();
+        let before = Timestamp::now();
         let now = SystemClock.now();
 
         assert!(now >= before);

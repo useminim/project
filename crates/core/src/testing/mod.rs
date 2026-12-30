@@ -16,7 +16,7 @@ pub mod samples;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, PoisonError};
 
-use chrono::{DateTime, Duration, Utc};
+use jiff::{SignedDuration, Timestamp};
 use ulid::Ulid;
 
 use crate::ports::{
@@ -27,27 +27,27 @@ use crate::ports::{
 /// Horloge arrêtée, avancée à la main.
 #[derive(Debug)]
 pub struct FixedClock {
-    now: Mutex<DateTime<Utc>>,
+    now: Mutex<Timestamp>,
 }
 
 impl FixedClock {
     /// Crée une horloge arrêtée sur `now`.
     #[must_use]
-    pub const fn new(now: DateTime<Utc>) -> Self {
+    pub const fn new(now: Timestamp) -> Self {
         Self {
             now: Mutex::new(now),
         }
     }
 
     /// Avance l'horloge.
-    pub fn advance(&self, duration: Duration) {
+    pub fn advance(&self, duration: SignedDuration) {
         let mut now = self.now.lock().unwrap_or_else(PoisonError::into_inner);
         *now += duration;
     }
 }
 
 impl Clock for FixedClock {
-    fn now(&self) -> DateTime<Utc> {
+    fn now(&self) -> Timestamp {
         *self.now.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
@@ -144,9 +144,9 @@ mod tests {
         let start = samples::date(0);
         let clock = FixedClock::new(start);
 
-        clock.advance(Duration::minutes(5));
+        clock.advance(SignedDuration::from_mins(5));
 
-        assert_eq!(clock.now(), start + Duration::minutes(5));
+        assert_eq!(clock.now(), start + SignedDuration::from_mins(5));
     }
 
     #[test]

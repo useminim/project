@@ -94,7 +94,7 @@ pub async fn request_password_reset(
 mod tests {
     use std::sync::{Arc, Mutex};
 
-    use chrono::Duration;
+    use jiff::{SignedDuration, Timestamp};
     use minim_core::Redacted;
     use minim_core::ports::{
         AuthError, AuthProvider, AuthUser, BoxFuture, Session, SessionStore, SessionStoreError,
@@ -133,7 +133,7 @@ mod tests {
                     },
                     access_token: Redacted::new("access".to_owned()),
                     refresh_token: Redacted::new("refresh".to_owned()),
-                    expires_at: chrono::Utc::now() + Duration::hours(1),
+                    expires_at: Timestamp::now() + SignedDuration::from_hours(1),
                 })
             })
         }

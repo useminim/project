@@ -14,7 +14,7 @@ use std::sync::Arc;
 
 use serde::Serialize;
 
-use chrono::{DateTime, Duration, Utc};
+use jiff::{SignedDuration, Timestamp};
 
 use crate::action::ActionKind;
 use crate::actions::undo;
@@ -47,11 +47,13 @@ pub struct HistoryEntry {
     /// Résultat.
     pub status: ExecutionStatus,
     /// Début.
-    pub started_at: DateTime<Utc>,
+    #[cfg_attr(feature = "ts", ts(type = "string"))]
+    pub started_at: Timestamp,
     /// Annulation, si l'exécution a été annulée.
     #[cfg_attr(feature = "ts", ts(optional))]
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub undone_at: Option<DateTime<Utc>>,
+    #[cfg_attr(feature = "ts", ts(type = "string"))]
+    pub undone_at: Option<Timestamp>,
     /// Code de l'échec (`FailureCode`), si une action a échoué.
     #[cfg_attr(feature = "ts", ts(optional))]
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -233,7 +235,8 @@ impl HistoryService {
     ///
     /// Renvoie une erreur si le stockage échoue.
     pub fn purge(&self) -> Result<usize, StoreError> {
-        let cutoff = self.clock.now() - Duration::days(i64::from(self.retention_days()?));
+        let days = i64::from(self.retention_days()?);
+        let cutoff = self.clock.now() - SignedDuration::from_hours(24 * days);
         self.logs.purge_before(cutoff)
     }
 

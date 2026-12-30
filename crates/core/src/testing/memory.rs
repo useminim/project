@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 
 use crate::document::{Document, DocumentStatus};
 use crate::execution::{ExecutionLog, ExecutionStatus};
@@ -87,7 +87,7 @@ impl WorkflowRepository for InMemoryWorkflowRepository {
         }
     }
 
-    fn reorder(&self, ordered: &[WorkflowId], updated_at: DateTime<Utc>) -> Result<(), StoreError> {
+    fn reorder(&self, ordered: &[WorkflowId], updated_at: Timestamp) -> Result<(), StoreError> {
         let mut workflows = lock(&self.workflows);
         let live: BTreeSet<_> = workflows
             .iter()
@@ -145,7 +145,7 @@ impl ExecutionLogRepository for InMemoryExecutionLogRepository {
         Ok(lock(&self.logs).get(&id).cloned())
     }
 
-    fn mark_undone(&self, id: RunId, at: DateTime<Utc>) -> Result<bool, StoreError> {
+    fn mark_undone(&self, id: RunId, at: Timestamp) -> Result<bool, StoreError> {
         let mut logs = lock(&self.logs);
         let Some(log) = logs.get_mut(&id) else {
             return Ok(false);
@@ -191,7 +191,7 @@ impl ExecutionLogRepository for InMemoryExecutionLogRepository {
             .collect())
     }
 
-    fn purge_before(&self, cutoff: DateTime<Utc>) -> Result<usize, StoreError> {
+    fn purge_before(&self, cutoff: Timestamp) -> Result<usize, StoreError> {
         let mut logs = lock(&self.logs);
         let before = logs.len();
         logs.retain(|_, log| log.started_at >= cutoff);

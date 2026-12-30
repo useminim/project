@@ -4,14 +4,14 @@
 
 use std::sync::{Arc, Mutex, PoisonError};
 
-use chrono::Duration;
+use jiff::SignedDuration;
 use serde::Serialize;
 
 use crate::ports::{AuthError, AuthProvider, Clock, Session, SessionStore, SignUpOutcome};
 
 /// Marge avant l'expiration du jeton d'accès à partir de laquelle il est
 /// rafraîchi.
-pub const REFRESH_MARGIN: Duration = Duration::seconds(60);
+pub const REFRESH_MARGIN: SignedDuration = SignedDuration::from_secs(60);
 
 /// État du compte, transmis à l'interface.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -252,7 +252,7 @@ impl AccountService {
 mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
 
-    use chrono::{DateTime, Utc};
+    use jiff::{SignedDuration, Timestamp};
 
     use super::*;
     use crate::ports::{AuthUser, BoxFuture, SessionStoreError};
@@ -267,7 +267,7 @@ mod tests {
         revoked: Mutex<bool>,
         signed_out: AtomicUsize,
         deleted: Mutex<bool>,
-        now: Mutex<Option<DateTime<Utc>>>,
+        now: Mutex<Option<Timestamp>>,
     }
 
     impl FakeAuth {
@@ -280,7 +280,7 @@ mod tests {
                 },
                 access_token: Redacted::new(format!("access-{number}")),
                 refresh_token: Redacted::new(format!("refresh-{number}")),
-                expires_at: now + Duration::hours(1),
+                expires_at: now + SignedDuration::from_hours(1),
             }
         }
     }
@@ -467,7 +467,7 @@ mod tests {
         assert_eq!(run(restarted.status()), signed_in());
         assert_eq!(auth.refreshes.load(Ordering::SeqCst), 0);
 
-        clock.advance(Duration::minutes(59) + Duration::seconds(30));
+        clock.advance(SignedDuration::from_mins(59) + SignedDuration::from_secs(30));
         *auth.now.lock().unwrap() = Some(clock.now());
         assert_eq!(run(restarted.access_token()).unwrap(), "access-1");
         assert_eq!(auth.refreshes.load(Ordering::SeqCst), 1);
@@ -493,7 +493,7 @@ mod tests {
             clock,
         } = fixture(MemoryStore::default());
         run(service.sign_in("alice@example.com", "correct horse")).unwrap();
-        clock.advance(Duration::hours(2));
+        clock.advance(SignedDuration::from_hours(2));
 
         *auth.offline.lock().unwrap() = true;
         assert_eq!(

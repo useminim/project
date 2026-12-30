@@ -14,7 +14,7 @@ pub mod decision;
 pub mod facts;
 pub mod text;
 
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use serde::Serialize;
 
 pub use date::{DEFAULT_FORMATS, DateFormat, InvalidDateFormat, find_date, find_date_with};
@@ -59,7 +59,8 @@ pub enum Explanation {
     /// Date trouvée dans le nom.
     DateFound {
         /// Date trouvée.
-        date: NaiveDate,
+        #[cfg_attr(feature = "ts", ts(type = "string"))]
+        date: Date,
     },
     /// Aucune date trouvée dans le nom.
     NoDate,
@@ -185,7 +186,7 @@ const fn found(found: bool) -> MatchResult {
     }
 }
 
-fn date_outcome(date: Option<NaiveDate>) -> (MatchResult, Explanation) {
+fn date_outcome(date: Option<Date>) -> (MatchResult, Explanation) {
     match date {
         Some(date) => (MatchResult::Match, Explanation::DateFound { date }),
         None => (MatchResult::NoMatch, Explanation::NoDate),

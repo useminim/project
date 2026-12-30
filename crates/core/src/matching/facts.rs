@@ -4,7 +4,7 @@ use std::fs;
 use std::io;
 use std::path::Path;
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 
 use crate::redacted::Redacted;
 
@@ -14,8 +14,8 @@ use crate::redacted::Redacted;
 pub struct FileFacts {
     name: Redacted<String>,
     size: u64,
-    modified_at: Option<DateTime<Utc>>,
-    created_at: Option<DateTime<Utc>>,
+    modified_at: Option<Timestamp>,
+    created_at: Option<Timestamp>,
 }
 
 impl FileFacts {
@@ -34,8 +34,8 @@ impl FileFacts {
     #[must_use]
     pub const fn with_dates(
         mut self,
-        modified_at: Option<DateTime<Utc>>,
-        created_at: Option<DateTime<Utc>>,
+        modified_at: Option<Timestamp>,
+        created_at: Option<Timestamp>,
     ) -> Self {
         self.modified_at = modified_at;
         self.created_at = created_at;
@@ -55,8 +55,8 @@ impl FileFacts {
             .file_name()
             .map(|name| name.to_string_lossy().into_owned())
             .unwrap_or_default();
-        let modified_at = metadata.modified().ok().map(DateTime::<Utc>::from);
-        let created_at = metadata.created().ok().map(DateTime::<Utc>::from);
+        let modified_at = metadata.modified().ok().and_then(timestamp);
+        let created_at = metadata.created().ok().and_then(timestamp);
         Ok(Self::new(name, metadata.len()).with_dates(modified_at, created_at))
     }
 
@@ -87,13 +87,13 @@ impl FileFacts {
 
     /// Date de dernière modification.
     #[must_use]
-    pub const fn modified_at(&self) -> Option<DateTime<Utc>> {
+    pub const fn modified_at(&self) -> Option<Timestamp> {
         self.modified_at
     }
 
     /// Date de création.
     #[must_use]
-    pub const fn created_at(&self) -> Option<DateTime<Utc>> {
+    pub const fn created_at(&self) -> Option<Timestamp> {
         self.created_at
     }
 }
@@ -106,6 +106,11 @@ fn split_extension(name: &str) -> (&str, Option<&str>) {
         Some(dot) if dot > 0 && dot + 1 < name.len() => (&name[..dot], Some(&name[dot + 1..])),
         _ => (name, None),
     }
+}
+
+/// Date d'un fichier, si elle tient dans la plage des dates prises en charge.
+fn timestamp(time: std::time::SystemTime) -> Option<Timestamp> {
+    Timestamp::try_from(time).ok()
 }
 
 #[cfg(test)]

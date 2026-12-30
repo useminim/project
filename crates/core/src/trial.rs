@@ -6,7 +6,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use chrono::{DateTime, NaiveDate, Utc};
+use jiff::{Timestamp, civil::Date};
 use serde::Serialize;
 
 use crate::actions::{ExecutionRequest, Tools, WorkflowRun, run_workflow};
@@ -41,7 +41,7 @@ pub struct TrialOutcome {
 }
 
 /// Date locale d'un instant, dans le fuseau de l'utilisateur.
-pub type LocalDate = Arc<dyn Fn(DateTime<Utc>) -> NaiveDate + Send + Sync>;
+pub type LocalDate = Arc<dyn Fn(Timestamp) -> Date + Send + Sync>;
 
 /// Essais de workflows sur des fichiers.
 #[derive(Clone)]
@@ -200,7 +200,7 @@ mod tests {
             Arc::new(FakeConverter::default()),
             clock,
             ids,
-            Arc::new(|date: DateTime<Utc>| date.date_naive()),
+            Arc::new(|date: Timestamp| date.to_zoned_datetime(jiff::tz::TimeZone::UTC).date()),
         );
         Fixture {
             trials,

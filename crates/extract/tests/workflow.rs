@@ -10,7 +10,6 @@
 use std::fs;
 use std::path::PathBuf;
 
-use chrono::NaiveDate;
 use image::GenericImageView as _;
 use minim_core::ExecutionStatus;
 use minim_core::actions::{ExecutionRequest, Tools, run_workflow};
@@ -54,7 +53,7 @@ fn converts_a_scan_into_images_then_files_the_pdf() {
         location: &document,
         file: &facts,
         file_date: None,
-        today: NaiveDate::from_ymd_opt(2026, 10, 22).unwrap(),
+        today: jiff::civil::date(2026, 10, 22),
         started_at: samples::date(0),
     };
 

@@ -1,6 +1,6 @@
 //! Workflow : un déclencheur suivi d'une suite d'actions, et sa validation.
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
@@ -42,9 +42,11 @@ pub struct Workflow {
     /// Propriétaire du workflow.
     pub owner: Owner,
     /// Date de création.
-    pub created_at: DateTime<Utc>,
+    #[cfg_attr(feature = "ts", ts(type = "string"))]
+    pub created_at: Timestamp,
     /// Date de dernière modification.
-    pub updated_at: DateTime<Utc>,
+    #[cfg_attr(feature = "ts", ts(type = "string"))]
+    pub updated_at: Timestamp,
 }
 
 const fn first_schema_version() -> u32 {
@@ -461,7 +463,7 @@ mod tests {
         let mut workflow = valid_workflow();
         workflow.name = "  ".to_owned();
         workflow.version = 0;
-        workflow.updated_at = workflow.created_at - chrono::Duration::seconds(1);
+        workflow.updated_at = workflow.created_at - jiff::SignedDuration::from_secs(1);
         workflow.trigger.conditions.clear();
         workflow.actions.clear();
 

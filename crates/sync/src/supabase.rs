@@ -6,7 +6,7 @@
 
 use std::time::Duration;
 
-use chrono::Utc;
+use jiff::{SignedDuration, Timestamp};
 use minim_core::Redacted;
 use minim_core::ports::{AuthError, AuthProvider, AuthUser, BoxFuture, Session, SignUpOutcome};
 use minim_shared::SignUpMetadata;
@@ -184,7 +184,7 @@ fn session(body: SessionBody) -> Session {
         },
         access_token: Redacted::new(body.access_token),
         refresh_token: Redacted::new(body.refresh_token),
-        expires_at: Utc::now() + chrono::Duration::seconds(body.expires_in.max(0)),
+        expires_at: Timestamp::now() + SignedDuration::from_secs(body.expires_in.max(0)),
     }
 }
 

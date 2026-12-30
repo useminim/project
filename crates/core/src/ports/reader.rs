@@ -4,7 +4,7 @@
 use std::fmt;
 use std::io;
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
@@ -110,9 +110,9 @@ pub struct DocumentMetadata {
     /// Auteur inscrit dans le document.
     pub author: Option<Redacted<String>>,
     /// Date de création inscrite dans le document.
-    pub created_at: Option<DateTime<Utc>>,
+    pub created_at: Option<Timestamp>,
     /// Date de modification inscrite dans le document.
-    pub modified_at: Option<DateTime<Utc>>,
+    pub modified_at: Option<Timestamp>,
     /// Logiciel qui a produit le document (logiciel de numérisation, de
     /// bureautique…), utile pour reconnaître un document scanné.
     pub producer: Option<String>,

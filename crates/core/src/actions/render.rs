@@ -20,7 +20,7 @@
 //! le système ne saurait plus ouvrir le document ; changer de format est le
 //! rôle de l'action de conversion.
 
-use chrono::{Datelike as _, NaiveDate};
+use jiff::civil::Date;
 use thiserror::Error;
 
 use crate::matching::{FileFacts, find_date};
@@ -35,9 +35,9 @@ pub struct RenderContext<'a> {
     /// Fichier reçu.
     pub file: &'a FileFacts,
     /// Date de dernière modification, dans le fuseau de l'utilisateur.
-    pub file_date: Option<NaiveDate>,
+    pub file_date: Option<Date>,
     /// Date du jour, dans le fuseau de l'utilisateur.
-    pub today: NaiveDate,
+    pub today: Date,
 }
 
 /// Échec du rendu d'un modèle.
@@ -87,7 +87,7 @@ pub fn render(template: &Template, context: &RenderContext<'_>) -> Result<String
                     }),
                     None => value.map(str::to_owned).ok_or_else(missing),
                 };
-                let date_value = |date: Option<NaiveDate>| {
+                let date_value = |date: Option<Date>| {
                     let date = date.ok_or_else(missing)?;
                     format_date(date, format.as_deref().unwrap_or(DEFAULT_DATE_FORMAT)).ok_or_else(
                         || RenderError::InvalidDateFormat {
@@ -151,7 +151,7 @@ fn keep_extension(name: String, extension: Option<&str>) -> String {
 /// `None` si le format contient des lettres ou des chiffres hors de ces
 /// composantes.
 #[must_use]
-pub fn format_date(date: NaiveDate, format: &str) -> Option<String> {
+pub fn format_date(date: Date, format: &str) -> Option<String> {
     let mut output = String::new();
     let mut rest = format;
     while let Some(c) = rest.chars().next() {
@@ -204,8 +204,8 @@ mod tests {
     fn context(file: &FileFacts) -> RenderContext<'_> {
         RenderContext {
             file,
-            file_date: NaiveDate::from_ymd_opt(2026, 9, 30),
-            today: NaiveDate::from_ymd_opt(2026, 10, 16).unwrap(),
+            file_date: Some(jiff::civil::date(2026, 9, 30)),
+            today: jiff::civil::date(2026, 10, 16),
         }
     }
 
