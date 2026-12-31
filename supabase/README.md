@@ -56,13 +56,17 @@ Le déploiement est manuel pour l'instant (`supabase db push` vers la préproduc
 
 ## Site et e-mails
 
-Les e-mails de confirmation et de réinitialisation mènent aux pages de compte du site de minim (dépôt [useminim/website](https://github.com/useminim/website), publié sur GitHub Pages à l'adresse https://useminim.com). Mise en place, une fois :
+Les e-mails de confirmation et de réinitialisation mènent aux pages de compte du site de minim (dépôt [useminim/website](https://github.com/useminim/website), publié sur GitHub Pages à l'adresse https://useminim.fr). Mise en place, une fois :
 
 1. **Site** : domaine, DNS, GitHub Pages et variables du dépôt, comme décrit dans le README du dépôt `website`.
 2. **Supabase** (Dashboard → Authentication) :
-   - URL Configuration : Site URL = `https://useminim.com`, sans barre finale ;
+   - URL Configuration : Site URL = `https://useminim.fr`, sans barre finale ;
    - Emails → Templates : pour « Confirm signup », « Reset password » et « Change email address », recopier l'objet et le contenu de `supabase/templates/` (objets dans `supabase/config.toml`).
-3. **E-mails par Brevo** : authentifier le domaine dans Brevo (enregistrements `TXT` SPF et DKIM, et un `TXT` DMARC `_dmarc` avec au moins `v=DMARC1; p=none`), puis renseigner le SMTP dans Supabase (étape 4 de la section précédente) avec l'expéditeur `minim <no-reply@useminim.com>`.
+3. **E-mails par Brevo** : authentifier le domaine dans Brevo, puis renseigner le SMTP dans Supabase (étape 4 de la section précédente) avec l'expéditeur `minim <no-reply@useminim.fr>`. Le domaine est chez Hostinger, dont la zone par défaut déclare qu'il n'envoie ni ne reçoit d'e-mails : à corriger dans l'éditeur DNS de Hostinger avant le premier envoi, sinon les e-mails sont refusés ou classés en spam.
+   - SPF (`TXT` sur `@`) : remplacer `v=spf1 -all` par la valeur indiquée par Brevo (de la forme `v=spf1 include:spf.brevo.com ~all`). Un seul enregistrement SPF par domaine : s'il faut aussi autoriser un autre service d'envoi, l'ajouter dans la même ligne.
+   - DKIM : les enregistrements indiqués par Brevo, tels quels.
+   - DMARC (`TXT` sur `_dmarc`) : remplacer `v=DMARC1; p=reject` par `v=DMARC1; p=none` le temps des essais, puis revenir à `p=quarantine` ou `p=reject` une fois les envois vérifiés.
+   - Réception (`contact@useminim.fr`) : l'enregistrement `MX` `0 .` déclare que le domaine ne reçoit rien ; le remplacer par les `MX` du service qui recevra les e-mails (redirection ou boîte), si l'équipe en veut un.
 4. **Essai complet** : créer un compte depuis l'application compilée avec ce projet (`MINIM_SUPABASE_URL`, `MINIM_SUPABASE_ANON_KEY`), cliquer le lien reçu, se connecter ; puis « Mot de passe oublié », choisir un nouveau mot de passe sur le site, se reconnecter.
 
 En local, `pnpm backend:start` utilise déjà ces modèles ; leurs liens mènent à `http://127.0.0.1:3000`, l'adresse du serveur de développement du site (`pnpm dev` dans le dépôt `website`).
