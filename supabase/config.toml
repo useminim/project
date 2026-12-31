@@ -249,6 +249,21 @@ otp_expiry = 3600
 # admin_email = "admin@email.com"
 # sender_name = "Admin"
 
+# Modèles des e-mails de minim : leurs liens mènent aux pages de compte du
+# site (dépôt useminim/website), qui n'utilisent le jeton qu'au clic. À
+# recopier dans le projet hébergé (supabase/README.md).
+[auth.email.template.confirmation]
+subject = "Confirmez votre adresse e-mail"
+content_path = "./supabase/templates/confirmation.html"
+
+[auth.email.template.recovery]
+subject = "Choisissez un nouveau mot de passe minim"
+content_path = "./supabase/templates/recovery.html"
+
+[auth.email.template.email_change]
+subject = "Confirmez votre nouvelle adresse e-mail"
+content_path = "./supabase/templates/email_change.html"
+
 # Uncomment to customize email template
 # [auth.email.template.invite]
 # subject = "You have been invited"
